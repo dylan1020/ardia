@@ -9,7 +9,7 @@ use ardia_state::windows::WindowKind;
 use ardia_state::{BrowserState, TabId, WindowId};
 use ardia_telemetry::Consent;
 
-use crate::coordinator::AppCoordinator;
+use crate::coordinator::{AppCoordinator, Stray};
 use crate::peek_links::{KEY_SHIFT, MouseUp};
 
 pub const CLICK_LIFETIME: Duration = Duration::from_secs(2);
@@ -220,7 +220,13 @@ impl AppCoordinator {
                     bridge
                         .placeholders
                         .insert(little.clone(), placeholder.clone());
-                    bridge.strays.insert(little, engine_tab);
+                    bridge.strays.insert(
+                        little,
+                        Stray {
+                            tab: engine_tab,
+                            by_page: true,
+                        },
+                    );
                 }
                 if let Some(target) = rewrite {
                     self.with_stray_rewrites(|rewrites| {

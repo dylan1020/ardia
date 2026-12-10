@@ -1265,3 +1265,49 @@ fn a_blank_tab_a_page_opens_in_an_engine_made_window_is_the_pages_tab_not_a_new_
         );
     }
 }
+
+#[test]
+fn a_blank_tab_a_private_page_opens_in_a_normal_window_is_the_pages_tab_not_a_new_tab() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let _started = crate::telemetry::test_client::start_isolated(true);
+    let f = Fixture::new("blank-private-page-tab");
+    let main = f.window_of(WindowKind::Main);
+    f.app
+        .dispatch_action(Action::OpenWindow {
+            kind: WindowKind::Incognito,
+            profile: None,
+            url: Some("https://a.example/private".into()),
+            frame: None,
+        })
+        .expect("a private window");
+    f.pump();
+    let private = f.window_of(WindowKind::Incognito);
+    let opener = f.active_in(&private);
+    assert!(f.until(Duration::from_secs(2), || {
+        f.app.engine_tab(&opener).is_some()
+    }));
+    let engine_opener = f.app.engine_tab(&opener).expect("engine tab");
+    let main_engine = f.app.engine_window(&main).expect("main's engine window");
+    let blank = f
+        .engine
+        .simulate_link_tab(main_engine, engine_opener, "foreground_tab")
+        .expect("a blank tab the private page opened");
+    assert!(f.until(Duration::from_secs(3), || f.app.state_tab(blank).is_some()));
+    let listed = f.app.state_tab(blank).expect("listed");
+    let state = f.app.store().snapshot();
+    let tab = state.tab(listed.as_str()).expect("the listed tab");
+    let window = state.window(tab.window_id.as_str()).expect("its window");
+    assert_eq!(
+        window.kind,
+        WindowKind::Incognito,
+        "sheltered in a private window"
+    );
+    assert_ne!(tab.window_id, private, "in its own private window");
+    assert!(tab.url.is_empty(), "the page hasn't sent it anywhere yet");
+    assert!(tab.live.opened_by_page);
+    assert!(
+        !tab.shows_new_tab(),
+        "a blank tab a private page opened waits for its address instead of showing New Tab"
+    );
+    assert!(!state.is_empty_card_tab(tab));
+}

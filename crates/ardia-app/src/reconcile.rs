@@ -769,14 +769,14 @@ impl AppCoordinator {
     }
 
     fn take_in_strays(&self, state: &BrowserState, engine: &Arc<dyn BrowserEngine>) {
-        let strays: Vec<(WindowId, EngineTabId)> = self
+        let strays: Vec<(WindowId, EngineTabId, bool)> = self
             .bridge
             .lock()
             .strays
             .iter()
-            .map(|(window, tab)| (window.clone(), *tab))
+            .map(|(window, stray)| (window.clone(), stray.tab, stray.by_page))
             .collect();
-        for (window, stray) in strays {
+        for (window, stray, by_page) in strays {
             if state.window(window.as_str()).is_none() {
                 self.forget_stray_rewrite(stray);
                 let mut bridge = self.bridge.lock();
@@ -801,6 +801,15 @@ impl AppCoordinator {
             };
             match (adoption, placeholder) {
                 (Ok(Adoption::Adopted), Some(placeholder)) => {
+                    if by_page {
+                        self.dispatch_quietly(Action::UpdatePage {
+                            tab: placeholder.clone(),
+                            update: PageUpdate {
+                                opened_by_page: Some(true),
+                                ..PageUpdate::default()
+                            },
+                        });
+                    }
                     self.bind_tab(&placeholder, stray, &window);
                     self.apply_stray_rewrite(stray, Some(&placeholder));
                 }
