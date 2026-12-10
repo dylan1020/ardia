@@ -739,12 +739,18 @@ impl Tx<'_> {
     ) -> Result<(), ActionError> {
         update.url = update.url.map(crate::tabs::app_new_tab_address);
         let tab = self.require_tab(id)?;
-        let filled_blank_little = tab.url.is_empty()
-            && update.url.as_deref().is_some_and(|u| !u.is_empty())
+        let marked_by_page = update
+            .opened_by_page
+            .is_some_and(|by_page| by_page != tab.live.opened_by_page);
+        let fills_address = update.url.as_deref().is_some_and(|u| !u.is_empty());
+        let closes_blank_bar = tab.url.is_empty()
             && self.s.windows.get(&tab.window_id).is_some_and(|w| {
-                w.kind == WindowKind::LittleArdia
-                    && w.chrome.command_bar.open
+                w.chrome.command_bar.open
                     && w.chrome.command_bar.initial_text.is_empty()
+                    && ((w.kind == WindowKind::LittleArdia && fills_address)
+                        || (update.opened_by_page == Some(true)
+                            && marked_by_page
+                            && w.active_tab() == Some(id)))
             });
         let window_id = tab.window_id.clone();
         if !tab.live.peek && update.url.as_ref().is_some_and(|u| !same_page(u, &tab.url)) {
@@ -756,7 +762,7 @@ impl Tx<'_> {
         let restore_taken =
             matches!(update.engine_tab_id, Some(Some(_))) && tab.page.pending_restore().is_some();
         let gains_page = update.url.is_some() && !tab.page.has_page();
-        let topics = if persisted || cosmetic || restore_taken || gains_page {
+        let topics = if persisted || cosmetic || restore_taken || gains_page || marked_by_page {
             Topics::TABS | Topics::LIVE
         } else {
             Topics::LIVE
@@ -825,8 +831,11 @@ impl Tx<'_> {
             if let Some(v) = update.fullscreen {
                 live.fullscreen = v;
             }
+            if let Some(v) = update.opened_by_page {
+                live.opened_by_page = v;
+            }
         })?;
-        if filled_blank_little {
+        if closes_blank_bar {
             self.edit_window(&window_id, Topics::CHROME, |w| {
                 w.chrome.command_bar.open = false;
             })?;

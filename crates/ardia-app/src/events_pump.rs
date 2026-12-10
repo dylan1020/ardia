@@ -276,6 +276,7 @@ fn merge_update(into: &mut PageUpdate, from: PageUpdate) {
         engine_tab_id,
         fullscreen,
         requested,
+        opened_by_page,
     } = from;
     macro_rules! take {
         ($($field:ident),+) => {$(
@@ -301,7 +302,8 @@ fn merge_update(into: &mut PageUpdate, from: PageUpdate) {
         blocked_requests,
         engine_tab_id,
         fullscreen,
-        requested
+        requested,
+        opened_by_page
     );
 }
 
@@ -1943,6 +1945,15 @@ impl AppCoordinator {
         let placeholder = self.bridge.lock().placeholders.remove(&state_window);
         let state_tab = match placeholder {
             Some(placeholder) if self.store.snapshot().tab(placeholder.as_str()).is_some() => {
+                if opener.is_some() {
+                    self.dispatch_quietly(Action::UpdatePage {
+                        tab: placeholder.clone(),
+                        update: PageUpdate {
+                            opened_by_page: Some(true),
+                            ..PageUpdate::default()
+                        },
+                    });
+                }
                 let opener = opener.and_then(|opener| self.state_tab(opener));
                 self.give_opener_container(&placeholder, opener.as_ref());
                 placeholder

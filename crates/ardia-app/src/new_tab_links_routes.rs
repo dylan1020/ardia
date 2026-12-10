@@ -1206,3 +1206,62 @@ fn a_blank_tab_a_page_opens_is_listed_as_the_pages_tab_not_a_new_tab() {
             .is_some_and(|tab| tab.url == "https://script.example/home")
     }));
 }
+
+#[test]
+fn a_blank_tab_a_page_opens_in_an_engine_made_window_is_the_pages_tab_not_a_new_tab() {
+    let _scope = crate::control_scope::ControlScope::isolated();
+    let _started = crate::telemetry::test_client::start_isolated(true);
+    let f = Fixture::new("blank-page-window");
+    let opener = page_opener(&f);
+    let engine_opener = f.app.engine_tab(&opener).expect("engine tab");
+    let profile = f.app.engine_profile_of(&opener).expect("engine profile");
+    for kind in [
+        ardia_engine::NewBrowserKind::Normal,
+        ardia_engine::NewBrowserKind::Popup,
+    ] {
+        let engine_window = f
+            .engine
+            .simulate_new_browser(Some(profile), kind)
+            .expect("a window the engine made");
+        assert!(f.until(Duration::from_secs(2), || {
+            f.app.state_window(engine_window).is_some()
+        }));
+        let window = f.app.state_window(engine_window).expect("its window");
+        if kind == ardia_engine::NewBrowserKind::Normal {
+            f.app
+                .dispatch_action(Action::SetCommandBar {
+                    window: window.clone(),
+                    state: ardia_state::windows::CommandBarState {
+                        open: true,
+                        ..Default::default()
+                    },
+                })
+                .expect("the bar the empty card opens");
+        }
+        let blank = f
+            .engine
+            .simulate_link_tab(engine_window, engine_opener, "new_window")
+            .expect("a blank tab the page opened");
+        assert!(f.until(Duration::from_secs(3), || f.app.state_tab(blank).is_some()));
+        let listed = f.app.state_tab(blank).expect("listed");
+        let state = f.app.store().snapshot();
+        let tab = state.tab(listed.as_str()).expect("the listed tab");
+        assert_eq!(tab.window_id, window, "{kind:?}");
+        assert!(tab.url.is_empty(), "the page hasn't sent it anywhere yet");
+        assert!(tab.live.opened_by_page, "{kind:?}");
+        assert!(
+            !tab.shows_new_tab(),
+            "a blank tab a page opened waits for its address instead of showing New Tab"
+        );
+        assert!(!state.is_empty_card_tab(tab));
+        assert!(
+            !state
+                .window(window.as_str())
+                .expect("window")
+                .chrome
+                .command_bar
+                .open,
+            "{kind:?}: the bar opened over the blank window closes once the page's tab binds"
+        );
+    }
+}
