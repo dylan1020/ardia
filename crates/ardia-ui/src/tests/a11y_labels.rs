@@ -667,13 +667,13 @@ fn toasts_speak_their_message_and_their_action_chips_are_buttons(cx: &mut TestAp
     let browser = Browser::open(cx);
     let now = ardia_state::store::now_ms();
     for (id, kind, message, action) in [
+        (1, ToastKind::Info, "Copied Current URL", None),
         (
-            1,
-            ToastKind::Undo,
-            "Closed 3 tabs",
-            Some(crate::popovers::toast::UNDO_CLEAR_ACTION),
+            2,
+            ToastKind::Error,
+            "Ardia needs GPU access",
+            Some(crate::popovers::toast::GPU_RELAUNCH_ACTION),
         ),
-        (2, ToastKind::Error, "Could not save the file", None),
     ] {
         browser.act(
             cx,
@@ -696,9 +696,10 @@ fn toasts_speak_their_message_and_their_action_chips_are_buttons(cx: &mut TestAp
     assert_spoken(
         &tree,
         &[
-            (Role::Status, "Closed 3 tabs"),
-            (Role::Button, "Undo"),
-            (Role::Alert, "Could not save the file"),
+            (Role::Status, "Copied Current URL"),
+            (Role::Alert, "Ardia needs GPU access"),
+            (Role::Button, "Relaunch"),
+            (Role::Button, "Not Now"),
         ],
     );
     assert!(
