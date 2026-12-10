@@ -10,6 +10,7 @@ use smallvec::SmallVec;
 
 use crate::content::web_slot::{PageHoleShell, page_hole_shell};
 use crate::look::Palette;
+use crate::primitives::a11y::{Accessible, Role};
 use crate::primitives::controls::{ClickHandler, material_layer};
 use crate::primitives::icons::{Icon, icon};
 use crate::primitives::tokens::{
@@ -624,8 +625,10 @@ fn chip_base(
     p: &Palette,
 ) -> gpui::Stateful<gpui::Div> {
     let (hover, pressed) = (p.toolbar_hover, p.toolbar_pressed);
+    let title: SharedString = title.into();
     div()
         .id(id.into())
+        .a11y_raw(Role::Button, title.clone())
         .flex_none()
         .h(px(TOAST_CHIP_HEIGHT))
         .px(px(space::M))
@@ -640,7 +643,7 @@ fn chip_base(
         .text_color(p.text)
         .hover(move |style| style.bg(hover))
         .active(move |style| style.bg(pressed))
-        .child(title.into())
+        .child(title)
 }
 
 pub fn chip_button(

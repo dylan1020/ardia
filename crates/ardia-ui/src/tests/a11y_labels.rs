@@ -1,7 +1,7 @@
 use std::sync::Arc;
 
 use ardia_state::model::TabPin;
-use ardia_state::windows::WindowKind;
+use ardia_state::windows::{Toast, ToastKind, WindowKind};
 use ardia_state::{Action, TabId};
 use gpui::accesskit::{Action as A11yAction, NodeId, Role};
 use gpui::{AnyWindowHandle, TestAppContext};
@@ -659,5 +659,50 @@ fn hovering_a_row_after_another_took_focus_runs_the_hovered_row(cx: &mut TestApp
         settings_opened(&calls),
         0,
         "not Settings, the row that held focus before the hover: {calls:?}"
+    );
+}
+
+#[gpui::test]
+fn toasts_speak_their_message_and_their_action_chips_are_buttons(cx: &mut TestAppContext) {
+    let browser = Browser::open(cx);
+    let now = ardia_state::store::now_ms();
+    for (id, kind, message, action) in [
+        (
+            1,
+            ToastKind::Undo,
+            "Closed 3 tabs",
+            Some(crate::popovers::toast::UNDO_CLEAR_ACTION),
+        ),
+        (2, ToastKind::Error, "Could not save the file", None),
+    ] {
+        browser.act(
+            cx,
+            Action::PushToast {
+                window: browser.window.clone(),
+                toast: Toast {
+                    id,
+                    kind,
+                    message: message.into(),
+                    action: action.map(str::to_owned),
+                    icon: None,
+                    created_at: now,
+                    expires_at: None,
+                },
+            },
+        );
+    }
+    super::a11y_scenes::frames(&browser, cx, 400);
+    let tree = spoken(cx, browser.handle.into());
+    assert_spoken(
+        &tree,
+        &[
+            (Role::Status, "Closed 3 tabs"),
+            (Role::Button, "Undo"),
+            (Role::Alert, "Could not save the file"),
+        ],
+    );
+    assert!(
+        unspoken(cx, browser.handle.into()).is_empty(),
+        "every toast chip has a role and a label"
     );
 }

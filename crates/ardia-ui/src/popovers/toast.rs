@@ -984,7 +984,9 @@ fn toast_card(
         )
     };
     let emit = c.emit.clone();
+    let spoken = toast.message.replace('\n', " ");
     card.id(SharedString::from(format!("toast:{id}")))
+        .a11y_raw(announced_role(toast), spoken)
         .debug_selector(|| "toast".into())
         .occlude()
         .when(hoverable, |card| {
@@ -1016,6 +1018,13 @@ fn toast_card(
         .opacity(pose.opacity)
         .top(px(pose.dy))
         .into_any_element()
+}
+
+fn announced_role(toast: &Toast) -> Role {
+    match toast.kind {
+        ToastKind::Error => Role::Alert,
+        ToastKind::Info | ToastKind::Undo => Role::Status,
+    }
 }
 
 thread_local! {
