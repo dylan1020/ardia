@@ -12,3 +12,31 @@
 pub(crate) fn may_load_without_m(postscript_name: &str) -> bool {
     crate::cosmic_text_system::check_is_known_emoji_font(postscript_name)
 }
+
+pub(crate) const COLOR_EMOJI_FAMILY: &str = "Noto Color Emoji";
+
+pub(crate) fn wants_color(grapheme: &str) -> bool {
+    if grapheme.is_ascii() || grapheme.contains('\u{FE0E}') {
+        return false;
+    }
+    grapheme.contains('\u{FE0F}')
+        || grapheme
+            .chars()
+            .next()
+            .is_some_and(gpui::is_emoji_presentation)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wants_color;
+
+    #[test]
+    fn emoji_presentation_graphemes_want_color_and_text_ones_do_not() {
+        for grapheme in ["😀", "🥰", "🇺🇸", "❤️", "☺️", "1️⃣", "👩\u{200D}👧", "👍🏽"] {
+            assert!(wants_color(grapheme), "{grapheme:?}");
+        }
+        for grapheme in ["a", "1", "#", "©", "❤", "↩", "字", "😀\u{FE0E}"] {
+            assert!(!wants_color(grapheme), "{grapheme:?}");
+        }
+    }
+}

@@ -100,6 +100,22 @@ pub fn symbol(
 }
 
 #[cfg(test)]
+pub(crate) fn assert_draws_own_bundled_glyph(name: &str) {
+    let glyph = fallback_icon(name).unwrap_or_else(|| panic!("{name} has no bundled glyph"));
+    assert_eq!(glyph.symbol_name(), name);
+    let tree = usvg::Tree::from_str(glyph.svg(), &usvg::Options::default())
+        .unwrap_or_else(|error| panic!("{name}: {error}"));
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(32, 32).unwrap();
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(2.0, 2.0),
+        &mut pixmap.as_mut(),
+    );
+    let inked = pixmap.pixels().iter().filter(|px| px.alpha() > 0).count();
+    assert!(inked > 32 * 32 / 20, "{name} draws {inked} px");
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
