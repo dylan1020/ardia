@@ -1768,13 +1768,21 @@ document.dispatchEvent(new MouseEvent("click", {{ bubbles: true, cancelable: tru
         );
 
         page::load(&tab, "http://127.0.0.1:1/");
+        let restricted_shown = wait(15, || {
+            any(
+                &seen,
+                |e| matches!(e, WebKitEvent::Navigation(n) if n.url.starts_with("http://127.0.0.1:1") && !n.loading && !n.title.is_empty()),
+            )
+        });
         run.check(
-            "an unreachable host shows the error page",
-            wait(15, || {
-                any(&seen, |e| {
-                    matches!(e, WebKitEvent::Navigation(n) if n.url.starts_with("http://127.0.0.1:1") && !n.loading && !n.title.is_empty())
-                })
-            }),
+            "a restricted port shows the ERR_UNSAFE_PORT error page",
+            restricted_shown
+                && evaluated_on(
+                    &tab,
+                    r#"post("result", JSON.stringify(document.body.textContent.includes("ERR_UNSAFE_PORT")))"#,
+                )
+                .as_deref()
+                    == Some("true"),
         );
 
         let before_media = seen.lock().map(|e| e.len()).unwrap_or(0);

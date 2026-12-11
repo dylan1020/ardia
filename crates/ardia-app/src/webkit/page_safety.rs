@@ -1822,15 +1822,9 @@ fn strict_decision(
 }
 
 fn restricted_port_decision(delegate: &PageDelegate, web: &WKWebView, url: &str) -> bool {
-    if !text::is_restricted_port(url) {
-        return true;
-    }
-    let error_page_loading = with_safety(delegate, |s| {
-        s.restricted_port_page
-            .take_if(|shown| shown.as_str() == url)
-            .is_some()
-    });
-    if error_page_loading {
+    let error_page_loading =
+        with_safety(delegate, |s| s.restricted_port_page.take()).as_deref() == Some(url);
+    if error_page_loading || !text::is_restricted_port(url) {
         return true;
     }
     with_safety(delegate, |s| s.restricted_port_page = Some(url.to_owned()));
