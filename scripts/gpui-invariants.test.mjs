@@ -336,6 +336,27 @@ test("every UI window that draws caption buttons redraws when the desktop's butt
   assert.match(scale, /caption_buttons::set_desktop_layout\(\s*cx\.button_layout\(\)\s*\)/, "scale::sync reads the desktop's button layout");
 });
 
+const rawPageTop = /\b(?:page|pane|viewport)\.y\s*\+\s*(?:(?:\w+::)*[A-Z][A-Z\d_]*\b|\d)/g;
+const rawPageTopLines = (source) => {
+  const code = production(source);
+  return [...code.matchAll(rawPageTop)].map((match) => code.slice(0, match.index).split("\n").length);
+};
+
+test("page overlays measure their top from below the window buttons' corner plate", () => {
+  const violations = rust(ui).flatMap((path) => rawPageTopLines(read(path)).map((line) => `${path}:${line}`));
+  assert.deepEqual(violations, [], "anchor page-top overlays with caption_buttons::page_top_clear_of_corner or top_below_corner_plate");
+});
+
+test("the corner plate rule rejects the raw page-top anchors it targets", () => {
+  assert.deepEqual(rawPageTopLines("fn bar() {\n    let top = page.y + FIND_TOP;\n}\n"), [2]);
+  assert.deepEqual(rawPageTopLines(".top(px(self.page.y + panel::POPOVER_MARGIN))"), [1]);
+  assert.deepEqual(rawPageTopLines(".top(px(pane.y + space::L))"), [1]);
+  assert.deepEqual(rawPageTopLines(".top(px(page.y + 12.0))"), [1]);
+  assert.deepEqual(rawPageTopLines("let edge = top_below_corner_plate(plate, left, width, page.y);\nedge + FIND_TOP"), []);
+  assert.deepEqual(rawPageTopLines("page.y + page.h - space::S"), []);
+  assert.deepEqual(rawPageTopLines("#[cfg(test)]\nmod tests {\n    fn probe() { page.y + 130.0; }\n}\n"), []);
+});
+
 function unbudgetedRows(source, horizontalByDefault = false) {
   const code = production(source).replace(/"(?:\\.|[^"\\])*"/g, '""');
   return [...code.matchAll(/\bdiv\(\)/g)].flatMap((match) => {

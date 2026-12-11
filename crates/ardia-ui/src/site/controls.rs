@@ -32,7 +32,7 @@ use crate::site::parts::{
     section_label, setting_row, site_tokens, tile_grid, tile_row, well,
 };
 use crate::site::prompts::PromptPlace;
-use crate::site::{Expanded, PageSurface, SiteMsg, SiteUi, page_surface_left};
+use crate::site::{Expanded, PageSurface, SiteMsg, SiteUi};
 use crate::window::chrome::Chrome;
 
 pub struct ConnectionLook {
@@ -1194,10 +1194,10 @@ pub fn hidden_elements_panel(
 }
 
 pub fn site_button_place(place: &PromptPlace, width: f32) -> PanelPlace {
+    let (left, top) = place.at(PageSurface::SiteButton, width);
     PanelPlace {
-        left: place.page.x
-            + page_surface_left(place.anchor, PageSurface::SiteButton, place.page.w, width),
-        top: place.page.y + panel::POPOVER_MARGIN,
+        left,
+        top,
         from_right: place.anchor.url_left.is_some() || place.anchor.sidebar_right,
     }
 }

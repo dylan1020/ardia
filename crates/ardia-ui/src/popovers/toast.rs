@@ -1328,6 +1328,13 @@ pub fn toasts(c: &Chrome, page: Rect, stack: &ToastStack) -> Option<AnyElement> 
     let still = motion_clock::still();
     let now = motion_clock::now();
     let now_ms = stack.frame_ms();
+    let column = crate::primitives::sheets::toast_width(Some(page.w), false);
+    let edge = crate::window::caption_buttons::page_top_clear_of_corner(
+        c.layout,
+        page.x + (page.w - column) / 2.0,
+        column,
+        page.y,
+    );
     Some(
         div()
             .id("toasts")
@@ -1335,7 +1342,7 @@ pub fn toasts(c: &Chrome, page: Rect, stack: &ToastStack) -> Option<AnyElement> 
             .absolute()
             .left(px(page.x))
             .w(px(page.w))
-            .top(px(page.y + panel::POPOVER_MARGIN))
+            .top(px(edge + panel::POPOVER_MARGIN))
             .flex()
             .flex_col()
             .items_center()

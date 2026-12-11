@@ -291,7 +291,16 @@ pub fn selection_query(text: &str) -> Option<String> {
 pub struct FindPane<'a> {
     pub tab: &'a TabId,
     pub rect: Rect,
+    pub corner_plate: Option<Rect>,
     pub input: Option<&'a Entity<TextInput>>,
+}
+
+pub fn find_bar_rect(page: Rect, corner_plate: Option<Rect>) -> Rect {
+    let width = FIND_WIDTH.min(page.w - 2.0 * FIND_RIGHT).max(0.0);
+    let left = page.right() - FIND_RIGHT - width;
+    let edge =
+        crate::window::caption_buttons::top_below_corner_plate(corner_plate, left, width, page.y);
+    Rect::new(left, edge + FIND_TOP, width, FIND_HEIGHT)
 }
 
 fn shown_query(find: &FindState, p: &crate::look::Palette) -> AnyElement {
@@ -318,9 +327,12 @@ pub fn find_bar(
     let live = pane.input.is_some();
     let p = c.p;
     let none = find.count.unwrap_or(0) == 0;
-    let width = FIND_WIDTH.min(page.w - 2.0 * FIND_RIGHT).max(0.0);
-    let left = page.right() - FIND_RIGHT - width;
-    let top = page.y + FIND_TOP;
+    let Rect {
+        x: left,
+        y: top,
+        w: width,
+        ..
+    } = find_bar_rect(page, pane.corner_plate);
     let has_query = !find.query.is_empty();
     let search = div()
         .h(px(FIND_HEIGHT))

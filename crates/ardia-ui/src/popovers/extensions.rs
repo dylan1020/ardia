@@ -121,12 +121,14 @@ pub fn extension_popup(
         })
         .unwrap_or_else(|| {
             let page = c.layout.page();
-            (
-                page.right() - panel::POPOVER_MARGIN,
-                page.y - POPUP_GAP,
-                0.0,
-                0.0,
-            )
+            let right = page.right() - panel::POPOVER_MARGIN;
+            let edge = crate::window::caption_buttons::page_top_clear_of_corner(
+                c.layout,
+                right - width,
+                width,
+                page.y,
+            );
+            (right, edge - POPUP_GAP, 0.0, 0.0)
         });
     let (left, top) = popup_origin(anchor, width, window_width);
     let sized = popup.sized;

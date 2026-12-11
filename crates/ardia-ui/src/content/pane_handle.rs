@@ -24,6 +24,7 @@ pub const USES: &str = "split_pane_handle_uses";
 pub const HEIGHT: f32 = 30.0;
 pub const BUTTON: f32 = 26.0;
 pub const TOP: f32 = space::M;
+pub const WIDTH: f32 = 2.0 * BUTTON + 2.0 * space::XXS;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HandleDrag {
@@ -100,6 +101,8 @@ pub fn pane_handles(
     let toolbarless = c.layout.layout == EffectiveLayout::ArcSidebar;
     let covered = peek_covers(c.state, window);
     let in_split = panes.len() > 1;
+    let plate = crate::window::caption_buttons::page_corner_plate(c.layout)
+        .map(|plate| Rect::new(plate.x - page.x, plate.y - page.y, plate.w, plate.h));
     let handles: Vec<(TabId, AnyElement)> = panes
         .iter()
         .filter(|(_, rect)| {
@@ -115,7 +118,10 @@ pub fn pane_handles(
             })
         })
         .filter_map(|(id, rect)| {
-            Some((id.clone(), pane_handle(c, c.state.tab(id.as_str())?, *rect)))
+            Some((
+                id.clone(),
+                pane_handle(c, c.state.tab(id.as_str())?, *rect, plate),
+            ))
         })
         .collect();
     if handles.is_empty() {
@@ -143,7 +149,7 @@ pub fn pane_handles(
     )
 }
 
-fn pane_handle(c: &Chrome, tab: &Tab, rect: Rect) -> AnyElement {
+fn pane_handle(c: &Chrome, tab: &Tab, rect: Rect, plate: Option<Rect>) -> AnyElement {
     let controls = pane_controls(
         c,
         tab,
@@ -156,10 +162,16 @@ fn pane_handle(c: &Chrome, tab: &Tab, rect: Rect) -> AnyElement {
         },
     );
     let selector = tab.id.clone();
+    let edge = crate::window::caption_buttons::top_below_corner_plate(
+        plate,
+        rect.x + (rect.w - WIDTH) / 2.0,
+        WIDTH,
+        rect.y,
+    );
     div()
         .absolute()
         .left(px(rect.x))
-        .top(px(rect.y + TOP))
+        .top(px(edge + TOP))
         .w(px(rect.w))
         .flex()
         .justify_center()

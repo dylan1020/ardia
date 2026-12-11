@@ -793,11 +793,14 @@ pub fn share_picker(c: &Chrome, tab: &TabId) -> Option<AnyElement> {
                         )),
                 ),
         );
+    let left = page.x + (page.w - width) / 2.0;
+    let edge =
+        crate::window::caption_buttons::page_top_clear_of_corner(c.layout, left, width, page.y);
     Some(
         div()
             .absolute()
-            .left(px(page.x + (page.w - width) / 2.0))
-            .top(px(page.y + panel::POPOVER_MARGIN))
+            .left(px(left))
+            .top(px(edge + panel::POPOVER_MARGIN))
             .child(crate::primitives::appear::rise(
                 gpui::ElementId::Name(format!("share-picker-in:{}", request.id).into()),
                 card,

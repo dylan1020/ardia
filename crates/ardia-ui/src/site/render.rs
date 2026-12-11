@@ -74,6 +74,7 @@ pub fn page_layer(
     let place = PromptPlace {
         page: popover_page(c, page),
         anchor: page_anchor(c, sidebar_toggle),
+        corner_plate: crate::window::caption_buttons::page_corner_plate(c.layout),
         new_tab_shown,
     };
     let panel_open = c.window.chrome.popover.as_ref().is_some_and(|popover| {
@@ -112,6 +113,7 @@ pub fn viewport_prompt_layer(
             url_left: None,
             sidebar_right: false,
         },
+        corner_plate: crate::window::caption_buttons::page_corner_plate(c.layout),
         new_tab_shown,
     };
     let data = site_page_of(c, tab);
@@ -138,6 +140,7 @@ pub fn popover_layer(
     let place = PromptPlace {
         page: popover_page(c, page),
         anchor: page_anchor(c, sidebar_toggle),
+        corner_plate: crate::window::caption_buttons::page_corner_plate(c.layout),
         new_tab_shown: false,
     };
     let at = |width: f32| site_button_place(&place, width);

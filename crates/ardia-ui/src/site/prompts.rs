@@ -31,22 +31,28 @@ use crate::window::layout::Rect;
 pub struct PromptPlace {
     pub page: Rect,
     pub anchor: PageAnchor,
+    pub corner_plate: Option<Rect>,
     pub new_tab_shown: bool,
 }
 
 impl PromptPlace {
-    fn at(&self, surface: PageSurface, width: f32) -> (f32, f32) {
-        (
-            self.page.x + page_surface_left(self.anchor, surface, self.page.w, width),
-            self.page.y + panel::POPOVER_MARGIN,
-        )
+    fn top_for(&self, left: f32, width: f32) -> f32 {
+        crate::window::caption_buttons::top_below_corner_plate(
+            self.corner_plate,
+            left,
+            width,
+            self.page.y,
+        ) + panel::POPOVER_MARGIN
+    }
+
+    pub(crate) fn at(&self, surface: PageSurface, width: f32) -> (f32, f32) {
+        let left = self.page.x + page_surface_left(self.anchor, surface, self.page.w, width);
+        (left, self.top_for(left, width))
     }
 
     fn right(&self, width: f32) -> (f32, f32) {
-        (
-            self.page.right() - width - panel::POPOVER_MARGIN,
-            self.page.y + panel::POPOVER_MARGIN,
-        )
+        let left = self.page.right() - width - panel::POPOVER_MARGIN;
+        (left, self.top_for(left, width))
     }
 }
 

@@ -1307,7 +1307,14 @@ impl BrowserWindowView {
             .collect()
     }
 
-    fn find_bar_on(&self, chrome: &Chrome, tab: &Tab, rect: Rect, live: bool) -> AnyElement {
+    fn find_bar_on(
+        &self,
+        chrome: &Chrome,
+        tab: &Tab,
+        rect: Rect,
+        corner_plate: Option<Rect>,
+        live: bool,
+    ) -> AnyElement {
         let replace = crate::content::find_bar::ReplaceRow {
             input: &self.replace_input,
             draft: self.replace_drafts.draft(&tab.id),
@@ -1318,6 +1325,7 @@ impl BrowserWindowView {
             crate::content::find_bar::FindPane {
                 tab: &tab.id,
                 rect,
+                corner_plate,
                 input: live.then_some(&self.find_input),
             },
             &tab.live.find,
@@ -5941,6 +5949,7 @@ impl BrowserWindowView {
             window.request_animation_frame();
         }
         let find_target = self.find_target().map(|tab| tab.id.clone());
+        let find_plate = crate::window::caption_buttons::page_corner_plate(&layout);
         let finds: Vec<(Arc<Tab>, Rect, bool)> = self
             .find_panes()
             .into_iter()
@@ -6393,9 +6402,9 @@ impl BrowserWindowView {
                 ))
             })
             .children(
-                finds
-                    .iter()
-                    .map(|(tab, rect, live)| self.find_bar_on(&chrome, tab, *rect, *live)),
+                finds.iter().map(|(tab, rect, live)| {
+                    self.find_bar_on(&chrome, tab, *rect, find_plate, *live)
+                }),
             )
             .children(
                 self.viewport_prompts(&chrome, active.as_ref(), &layout, |tab| {
@@ -6460,7 +6469,7 @@ impl BrowserWindowView {
                     .when(tab.live.find.open, |this| {
                         let live = find_target.as_ref() == Some(&tab.id);
                         let rect = Rect::new(0.0, 0.0, stage_page.w, stage_page.h);
-                        this.child(self.find_bar_on(&chrome, tab, rect, live))
+                        this.child(self.find_bar_on(&chrome, tab, rect, None, live))
                     });
                 this.child(peek_overlay(
                     &chrome,

@@ -54,6 +54,7 @@ pub fn little_find_bar(
             FindPane {
                 tab: &tab.id,
                 rect: page,
+                corner_plate: None,
                 input: Some(&find.input),
             },
             &tab.live.find,

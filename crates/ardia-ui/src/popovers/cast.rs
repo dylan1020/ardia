@@ -49,12 +49,10 @@ pub fn width_in(page_width: f32) -> f32 {
 pub fn placement(c: &Chrome) -> Rect {
     let page = c.layout.page();
     let width = width_in(page.w);
-    Rect::new(
-        page.right() - width - panel::POPOVER_MARGIN,
-        page.y + panel::POPOVER_MARGIN,
-        width,
-        0.0,
-    )
+    let left = page.right() - width - panel::POPOVER_MARGIN;
+    let edge =
+        crate::window::caption_buttons::page_top_clear_of_corner(c.layout, left, width, page.y);
+    Rect::new(left, edge + panel::POPOVER_MARGIN, width, 0.0)
 }
 
 fn device_row(c: &Chrome, tab: &TabId, device: &CastDevice) -> AnyElement {

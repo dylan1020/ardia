@@ -111,7 +111,21 @@ pub fn set_desktop_layout(layout: Option<WindowButtonLayout>) -> bool {
     DESKTOP_LAYOUT.with(|cell| cell.replace(layout) != layout)
 }
 
+#[cfg(test)]
+thread_local! {
+    static DESKTOP_LAYOUT_FOR_TESTS: Cell<Option<WindowButtonLayout>> = const { Cell::new(None) };
+}
+
+#[cfg(test)]
+pub fn arrange_as(layout: Option<WindowButtonLayout>) {
+    DESKTOP_LAYOUT_FOR_TESTS.with(|cell| cell.set(layout));
+}
+
 fn desktop_layout() -> Option<WindowButtonLayout> {
+    #[cfg(test)]
+    if let Some(layout) = DESKTOP_LAYOUT_FOR_TESTS.with(Cell::get) {
+        return Some(layout);
+    }
     DESKTOP_LAYOUT.with(Cell::get)
 }
 
@@ -899,6 +913,35 @@ pub fn corner_plate(
     ))
 }
 
+pub fn page_corner_plate(
+    layout: &crate::window::layout::ChromeLayout,
+) -> Option<crate::window::layout::Rect> {
+    corner_plate(
+        layout,
+        corner_controls_in(layout, platform(), false, false).len(),
+    )
+}
+
+pub fn top_below_corner_plate(
+    plate: Option<crate::window::layout::Rect>,
+    left: f32,
+    width: f32,
+    top: f32,
+) -> f32 {
+    plate
+        .filter(|plate| left < plate.right() && left + width > plate.x)
+        .map_or(top, |plate| top.max(plate.bottom()))
+}
+
+pub fn page_top_clear_of_corner(
+    layout: &crate::window::layout::ChromeLayout,
+    left: f32,
+    width: f32,
+    top: f32,
+) -> f32 {
+    top_below_corner_plate(page_corner_plate(layout), left, width, top)
+}
+
 pub fn corner_captions(
     c: &Chrome,
     platform: Platform,
@@ -1244,6 +1287,7 @@ mod tests {
             draw_as(None);
             set_style(self.0);
             set_desktop_layout(None);
+            arrange_as(None);
         }
     }
 
@@ -1818,6 +1862,137 @@ mod tests {
             window_radius: crate::window::layout::WINDOW_CORNER_RADIUS,
             window_edge_radius: crate::window::layout::WINDOW_CORNER_RADIUS,
         }
+    }
+
+    #[test]
+    fn page_overlays_measured_below_the_corner_plate_never_touch_it() {
+        use crate::content::find_bar::{FIND_TOP, find_bar_rect};
+        use crate::content::split_view::MIN_PANE_POINTS;
+        use crate::window::layout::{LayoutInput, Rect, chrome_layout};
+        use ardia_state::model::EffectiveLayout;
+        use gpui::WindowButton::{Close, Maximize, Minimize};
+        let _pinned = Pinned::on(Platform::Windows);
+        let none = [None, None, None];
+        let touches = |a: Rect, b: Rect| {
+            a.x < b.right() && a.right() > b.x && a.y < b.bottom() && a.bottom() > b.y
+        };
+        let beside = |a: Rect, b: Rect| a.x < b.right() && a.right() > b.x;
+        for (platform, buttons) in [
+            (Platform::Windows, None),
+            (
+                Platform::Linux,
+                Some(WindowButtonLayout {
+                    left: none,
+                    right: [Some(Minimize), Some(Maximize), Some(Close)],
+                }),
+            ),
+            (
+                Platform::Linux,
+                Some(WindowButtonLayout {
+                    left: [Some(Close), Some(Minimize), Some(Maximize)],
+                    right: none,
+                }),
+            ),
+            (
+                Platform::Linux,
+                Some(WindowButtonLayout {
+                    left: none,
+                    right: [Some(Close), None, None],
+                }),
+            ),
+        ] {
+            draw_as(Some(platform));
+            set_style(WindowButtons::Native);
+            arrange_as(buttons);
+            for width in (500..=1800).step_by(20) {
+                for trailing in [false, true] {
+                    let input = LayoutInput {
+                        width: width as f32,
+                        trailing,
+                        ..input_of(EffectiveLayout::ArcSidebar)
+                    };
+                    let case =
+                        format!("{platform:?} {buttons:?} width {width} trailing {trailing}");
+                    let layout = chrome_layout(input);
+                    let plate = page_corner_plate(&layout)
+                        .unwrap_or_else(|| panic!("{case}: the buttons sit on a plate"));
+                    for (name, covered) in [
+                        ("docked", LayoutInput { dock: 1.0, ..input }),
+                        (
+                            "toolbar",
+                            LayoutInput {
+                                layout: EffectiveLayout::Sidebar,
+                                ..input
+                            },
+                        ),
+                        (
+                            "full screen",
+                            LayoutInput {
+                                full_screen: true,
+                                ..input
+                            },
+                        ),
+                    ] {
+                        assert_eq!(
+                            page_corner_plate(&chrome_layout(covered)),
+                            None,
+                            "{case} {name}: no plate to clear"
+                        );
+                    }
+                    let page = layout.page();
+                    let gap = layout.frame.split_gap;
+                    let half_w = (page.w - gap) / 2.0;
+                    let half_h = (page.h - gap) / 2.0;
+                    for pane in [
+                        page,
+                        Rect::new(page.x, page.y, half_w, page.h),
+                        Rect::new(page.right() - half_w, page.y, half_w, page.h),
+                        Rect::new(page.x, page.y, page.w, half_h),
+                        Rect::new(page.x, page.bottom() - half_h, page.w, half_h),
+                        Rect::new(
+                            page.right() - MIN_PANE_POINTS,
+                            page.y,
+                            MIN_PANE_POINTS,
+                            page.h,
+                        ),
+                    ] {
+                        let plain = find_bar_rect(pane, None);
+                        let bar = find_bar_rect(pane, Some(plate));
+                        assert!(
+                            !touches(bar, plate),
+                            "{case}: find bar {bar:?} in {pane:?} under {plate:?}"
+                        );
+                        if beside(plain, plate) && pane.y < plate.bottom() {
+                            assert_eq!(bar.y, plate.bottom() + FIND_TOP, "{case}: {pane:?}");
+                        } else {
+                            assert_eq!(bar, plain, "{case}: {pane:?} is clear of the plate");
+                        }
+                        for span in [
+                            crate::content::pane_handle::WIDTH,
+                            260.0,
+                            340.0,
+                            420.0,
+                            440.0,
+                            600.0,
+                        ] {
+                            let mut left = pane.x;
+                            while left + span <= pane.right() {
+                                let top = top_below_corner_plate(Some(plate), left, span, pane.y);
+                                let placed = Rect::new(left, top, span, 1.0);
+                                assert!(!touches(placed, plate), "{case}: {placed:?}");
+                                if !beside(placed, plate) {
+                                    assert_eq!(top, pane.y, "{case}: {placed:?} stays put");
+                                }
+                                left += 10.0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        draw_as(Some(Platform::Mac));
+        let mac = chrome_layout(input_of(EffectiveLayout::ArcSidebar));
+        assert_eq!(page_corner_plate(&mac), None, "macOS draws no plate");
     }
 
     #[test]

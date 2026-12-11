@@ -1170,13 +1170,19 @@ impl PaneOverlays {
 }
 
 fn history_popover_in(c: &Chrome, menu: &HistoryMenu, page: Rect, want: f32) -> AnyElement {
-    let left = fit_left(want, page.w, HISTORY_MENU_WIDTH);
+    let left = page.x + fit_left(want, page.w, HISTORY_MENU_WIDTH);
+    let edge = crate::window::caption_buttons::page_top_clear_of_corner(
+        c.layout,
+        left,
+        HISTORY_MENU_WIDTH,
+        page.y,
+    );
     history_popover(
         c,
         menu,
-        history_rows_that_fit(page.h),
-        page.x + left,
-        page.y + panel::POPOVER_MARGIN,
+        history_rows_that_fit(page.bottom() - edge),
+        left,
+        edge + panel::POPOVER_MARGIN,
     )
 }
 
@@ -1208,13 +1214,16 @@ fn history_rows_that_fit(height: f32) -> usize {
 fn status_bubble(c: &Chrome, page: Rect, text: &str, at_top: bool, opacity: f32) -> AnyElement {
     let colors = window_colors(c.look.dark);
     let max_width = STATUS_MIN_WIDTH.max(page.w / 2.0);
+    let left = page.x + space::S;
+    let edge =
+        crate::window::caption_buttons::page_top_clear_of_corner(c.layout, left, max_width, page.y);
     div()
         .id("status-bubble")
         .debug_selector(|| "status-bubble".into())
         .absolute()
-        .left(px(page.x + space::S))
+        .left(px(left))
         .top(px(if at_top {
-            page.y + space::S
+            edge + space::S
         } else {
             page.y + page.h - space::S - STATUS_HEIGHT - 2.0 * HAIRLINE
         }))
@@ -1328,6 +1337,8 @@ fn handoff_card(c: &Chrome, page: Rect, tab: &TabId, card: &HandoffCard) -> AnyE
     ));
     let width = HANDOFF_WIDTH.min((page.w - 2.0 * space::L).max(0.0));
     let left = (page.x + page.w - width - space::L).max(page.x);
+    let edge =
+        crate::window::caption_buttons::page_top_clear_of_corner(c.layout, left, width, page.y);
     div()
         .id("handoff-card")
         .debug_selector(|| "handoff-card".into())
@@ -1337,7 +1348,7 @@ fn handoff_card(c: &Chrome, page: Rect, tab: &TabId, card: &HandoffCard) -> AnyE
         )
         .absolute()
         .left(px(left))
-        .top(px(page.y + space::L))
+        .top(px(edge + space::L))
         .w(px(width))
         .occlude()
         .p(px(space::L))
@@ -1437,6 +1448,8 @@ fn handoff_pill(c: &Chrome, page: Rect, tab: &TabId, card: &HandoffCard) -> AnyE
         .on_click(c.emit.click(answer(true)));
     let width = HANDOFF_PILL_WIDTH.min((page.w - 2.0 * space::L).max(0.0));
     let left = (page.x + page.w - width - space::L).max(page.x);
+    let edge =
+        crate::window::caption_buttons::page_top_clear_of_corner(c.layout, left, width, page.y);
     div()
         .id("handoff-pill")
         .debug_selector(|| "handoff-pill".into())
@@ -1446,7 +1459,7 @@ fn handoff_pill(c: &Chrome, page: Rect, tab: &TabId, card: &HandoffCard) -> AnyE
         )
         .absolute()
         .left(px(left))
-        .top(px(page.y + space::L))
+        .top(px(edge + space::L))
         .w(px(width))
         .h(px(CONTROL_PILL_HEIGHT))
         .occlude()
