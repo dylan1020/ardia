@@ -806,7 +806,7 @@ impl BrowserState {
         if !empty_card && self.pinned_items_remain_without(tab) {
             return self.closing_closes_window(tab);
         }
-        if !self.new_tab_opens_bar() || w.kind == WindowKind::Incognito || empty_card {
+        if !self.new_tab_opens_bar() || empty_card {
             return false;
         }
         self.closing_closes_window(tab)
