@@ -170,10 +170,14 @@ impl Manager {
     }
 
     pub fn uninstall(&self, id: &str) -> Result<(), String> {
+        let _serial = self.lifecycle.lock();
+        self.uninstall_locked(id)
+    }
+
+    pub(super) fn uninstall_locked(&self, id: &str) -> Result<(), String> {
         if !valid_id(id) {
             return Err(format!("{id:?} isn't a plugin id"));
         }
-        let _serial = self.lifecycle.lock();
         self.disable_locked(id);
         self.unlink_programs(id, true);
         let installed = self.roots()[0].0.join(id);

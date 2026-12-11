@@ -606,7 +606,6 @@ pub fn description(view: &SettingsWindowView, row: &Row) -> Option<SharedString>
             .and_then(|profile| view.host.download_settings(&profile))
             .map(|current| downloads_line(&current)),
         "profiles.exportBookmarks" => view.sub.bookmarks_status.clone(),
-        "advanced.allowedPrograms" => Some(crate::settings::general_subpages::allowed_programs_description(view)),
         "profiles.extensions" => selected_profile(view)
             .and_then(|profile| {
                 crate::settings::subpages::installed_extensions(view, &profile)
@@ -622,7 +621,6 @@ pub fn description(view: &SettingsWindowView, row: &Row) -> Option<SharedString>
         "general.shareDiagnostics" => Some(
             "Crashes and anonymous usage stats. Never sites, searches, or tabs.".to_owned(),
         ),
-        "advanced.programs" => Some(programs_description(view)),
         "general.engineMode" => Some(crate::settings::engines::mode_footer(view)),
         "general.openAtLogin" if view.login.is_some_and(|login| login.needs_approval) => Some(
             "Allow it in System Settings › General › Login Items.".to_owned(),
@@ -1261,14 +1259,9 @@ fn toggle_in(
         .into_any_element()
 }
 
-pub fn toggle_disabled(settings: &Settings, key: &str) -> bool {
-    key == "compactCliPill" && !settings.show_cli_pill
-}
-
-fn setting_toggle(view: &SettingsWindowView, key: &'static str) -> AnyElement {
+pub(crate) fn setting_toggle(view: &SettingsWindowView, key: &'static str) -> AnyElement {
     let on = bool_value(&view.state.settings, key);
-    let disabled = toggle_disabled(&view.state.settings, key);
-    toggle_in(view, key, on, disabled, move |value| set(key, value))
+    toggle_in(view, key, on, false, move |value| set(key, value))
 }
 
 fn checklist(
@@ -3073,7 +3066,6 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
                 Msg::Command(SharedString::from(format!("settings:askWhereToSave:{on}")))
             })
         }
-        Custom::Programs => div().into_any_element(),
         Custom::KeptSites => PushButton::new("kept-sites-add", "Add Site…", &view.look.p)
             .icon(Icon::Plus)
             .on_click(view.emit.click(Msg::Command(SharedString::new_static(
@@ -3405,7 +3397,6 @@ fn custom_control(view: &SettingsWindowView, row: &'static Row, which: Custom) -
         | Custom::ShortcutList
         | Custom::PluginList
         | Custom::AppIcon
-        | Custom::AllowedPrograms
         | Custom::SearchControlled
         | Custom::InstalledExtensions => div().into_any_element(),
         Custom::ExportBookmarks => crate::settings::subpages::export_bookmarks_control(view),
@@ -3450,79 +3441,6 @@ fn buttons_checklist(view: &SettingsWindowView) -> AnyElement {
             )
         })
         .into_any_element()
-}
-
-fn programs_description(view: &SettingsWindowView) -> String {
-    if view.host.plugin_programs().is_empty() {
-        "None of your plugins add commands to your terminal.".to_owned()
-    } else {
-        "Commands your plugins put in your terminal.".to_owned()
-    }
-}
-
-pub fn plugin_program_rows(view: &SettingsWindowView) -> Vec<AnyElement> {
-    let p = view.look.p;
-    let hover = p.row_hover;
-    view.host
-        .plugin_programs()
-        .into_iter()
-        .map(|entry| {
-            let failed = entry.can_relink();
-            let plugin = entry.plugin.clone();
-            let selector = plugin.clone();
-            div()
-                .id(SharedString::from(format!("plugin-programs:{plugin}")))
-                .debug_selector(move || format!("plugin-programs:{selector}"))
-                .min_h(px(ROW_MIN_HEIGHT))
-                .px(px(ROW_PAD_X))
-                .py(px(ROW_PAD_Y))
-                .flex()
-                .items_center()
-                .gap(px(12.))
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
-                .on_click(view.emit.click(Msg::SettingsPane(Pane::Plugins.index())))
-                .child(
-                    div()
-                        .flex_1()
-                        .min_w_0()
-                        .flex()
-                        .flex_col()
-                        .child(
-                            div()
-                                .text_size(px(crate::primitives::tokens::type_size::body()))
-                                .line_height(px(crate::primitives::tokens::line_height::body()))
-                                .child(entry.title.clone()),
-                        )
-                        .child(
-                            div()
-                                .mt(px(2.))
-                                .text_size(px(crate::primitives::tokens::type_size::caption()))
-                                .line_height(px(crate::primitives::tokens::line_height::caption()))
-                                .text_color(if failed {
-                                    p.destructive
-                                } else {
-                                    p.text_secondary
-                                })
-                                .child(entry.line()),
-                        ),
-                )
-                .when(failed, |this| {
-                    this.child(
-                        PushButton::new(
-                            SharedString::from(format!("programs-retry:{plugin}")),
-                            "Try Again",
-                            &p,
-                        )
-                        .on_click(view.emit.click(Msg::Command(
-                            SharedString::from(format!("settings:relinkPrograms:{plugin}")),
-                        ))),
-                    )
-                })
-                .child(icon(Icon::ChevronRight, 11., p.text_tertiary))
-                .into_any_element()
-        })
-        .collect()
 }
 
 pub fn kept_site_rows(view: &SettingsWindowView) -> Vec<AnyElement> {
@@ -3761,21 +3679,6 @@ fn inline_row(view: &SettingsWindowView, row: &'static Row) -> AnyElement {
         Control::Note => row_shell(view, row, None, None, None),
         Control::Custom(Custom::SearchControlled) => {
             crate::settings::general_subpages::search_controlled_row(view)
-        }
-        Control::Custom(Custom::AllowedPrograms) => {
-            let shell = row_shell(view, row, None, None, None);
-            div()
-                .child(shell)
-                .children(
-                    crate::settings::general_subpages::approval_rows(view)
-                        .into_iter()
-                        .map(|approval| {
-                            div()
-                                .child(crate::primitives::list::divider(p, true, 12.))
-                                .child(approval)
-                        }),
-                )
-                .into_any_element()
         }
         Control::Custom(Custom::InstalledExtensions) => {
             let shell = row_shell(view, row, None, None, None);
@@ -4071,9 +3974,6 @@ pub fn blocks(view: &SettingsWindowView, pane: Pane) -> Vec<Block> {
                                 let mut shown = vec![inline_row(view, row)];
                                 if row.id == "advanced.keepActiveSites" {
                                     shown.extend(kept_site_rows(view));
-                                }
-                                if row.id == "advanced.programs" {
-                                    shown.extend(plugin_program_rows(view));
                                 }
                                 if row.id == "advanced.websiteEngines" {
                                     shown.extend(crate::settings::engines::extra_rows(view));

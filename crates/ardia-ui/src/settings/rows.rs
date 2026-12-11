@@ -135,7 +135,6 @@ pub enum Act {
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Custom {
-    Programs,
     AppIcon,
     NewTabUrl,
     KeptSites,
@@ -193,7 +192,6 @@ pub enum Custom {
     InstalledExtensions,
     ExportBookmarks,
     BlockCategory,
-    AllowedPrograms,
     SearchControlled,
     EngineMode,
     PageEngine,
@@ -482,6 +480,8 @@ use Control::{Button, Cards as CardChoice, Checklist, Link, Note, Popup, Segment
 use Custom as C;
 use Pane::{Advanced, Appearance, Automations, General, Plugins, Profiles, Shortcuts, Tabs};
 
+pub const CONTROL_PILL_LINE: &str =
+    "While a program controls Ardia, a pill at the bottom of the page shows its icon and Stop.";
 const NEEDS_SIDEBAR: &str = "Use vertical tabs to change this";
 const NEEDS_CALENDAR: &str = "Allow calendar access to use this";
 const NEEDS_AUTOMATIC: &str = "Set Engine to Automatic in General to use this";
@@ -1145,7 +1145,7 @@ pub const ROWS: &[Row] = &[
         .when(When::OfficialPlugins, ""),
     row("plugins.cli", Plugins, "Official", "Command Line", Control::Custom(C::OfficialPlugins))
         .says("Drive Ardia from your terminal or an agent.")
-        .keys("official plugin built in plugin command line commandline control let programs control ardia ardia command cli automation agent terminal")
+        .keys("official plugin built in plugin command line commandline control let programs control ardia ardia command cli automation agent terminal control pill show the control pill stop programs you let in programs on your path allow always allow revoke 允许程序控制 显示控制胶囊")
         .when(When::OfficialCli, ""),
     row("plugins.ai", Plugins, "Official", "AI", Control::Custom(C::OfficialPlugins))
         .says("Chat that can use your tabs, on your Claude plan.")
@@ -1236,22 +1236,15 @@ pub const ROWS: &[Row] = &[
         .explains("Sign-ins, passkeys, and what WebKit pages can't do.")
         .keys("cookies site data sign in logged out separate sign-ins extensions ad blocker ublock content blocker passkey webauthn icloud keychain passwords app security key passkeys widevine streaming webkit limitations limitations not supported unsupported passkeys security keys picture in picture client hints midi casting chromecast chrome.debugger webrequest removeparam about engines how automatic works")
         .when(When::WebKitInUse, NEEDS_WEBKIT),
-    row("advanced.programControl", Advanced, "Command line and automation", "Let programs control Ardia", Toggle("cliControl"))
+    row("advanced.programControl", Advanced, "Automation", "Let programs control Ardia", Toggle("cliControl"))
         .explains("Programs like the ardia command can act in your signed-in pages.")
         .keys("control cli automation agent stop turn control back on devtools remote debugging control pill let the ardia command control ardia programs you run open read logins ardia command")
         .when(When::NoOfficialCli, ""),
-    row("advanced.allowedPrograms", Advanced, "Command line and automation", "Programs you let in", Control::Custom(C::AllowedPrograms))
-        .explains("A program that isn't part of Ardia asks before it can control Ardia. The ones you allowed for 30 minutes or always are listed here.")
-        .keys("control socket allow always allow doorbell revoke programs agent script python cli permission"),
-    row("advanced.programs", Advanced, "Command line and automation", "Programs on your PATH", Control::Custom(C::Programs))
-        .keys("cli command line terminal shell path programs commands plugin programs try again relink"),
-    row("advanced.showCliPill", Advanced, "Command line and automation", "Show the control pill", Toggle("showCliPill"))
-        .explains("Shows who is controlling Ardia at the bottom of the page with a Stop button. You can still stop programs above.")
-        .keys("cli control pill is controlling agent claude code codex hide dismiss turn off banner indicator stop"),
-    row("advanced.compactCliPill", Advanced, "Command line and automation", "Show the control pill as an icon and Stop", Toggle("compactCliPill"))
-        .explains("While a program drives Ardia, the pill shows just an icon and Stop.")
-        .keys("cli control pill is controlling agent claude code codex hide smaller compact minimize indicator stop"),
-    row("advanced.automationRules", Advanced, "Command line and automation", "Automation rules", Note)
+    row("advanced.showCliPill", Advanced, "Automation", "Show the control pill", Toggle("showCliPill"))
+        .explains(CONTROL_PILL_LINE)
+        .keys("cli control pill is controlling agent claude code codex hide dismiss turn off banner indicator stop icon compact")
+        .when(When::NoOfficialCli, ""),
+    row("advanced.automationRules", Advanced, "Automation", "Automation rules", Note)
         .explains("Rules from hooks.json and config.json stay off until you approve them.")
         .keys("hooks hooks.json approve launchactions address bar providers rules"),
 ];
@@ -1956,6 +1949,61 @@ mod tests {
                 .any(|hit| hit.id == "plugins.cli"),
             "searching for the old switch finds the Command Line plugin"
         );
+    }
+
+    #[test]
+    fn the_control_pill_switch_lives_on_the_command_line_plugin_where_it_is_installed() {
+        let settings = Settings::default();
+        let pill = row("advanced.showCliPill");
+        let installed = System {
+            official_cli_installed: true,
+            ..mac_system()
+        };
+        assert!(!pill.shown_in(&settings, &installed));
+        assert!(!found_by_title(pill, &settings, &installed));
+        for query in [
+            "show the control pill",
+            "control pill",
+            "programs you let in",
+        ] {
+            let hits = search_in(query, &settings, &installed);
+            assert!(hits.iter().any(|hit| hit.id == "plugins.cli"), "{query}");
+            assert!(
+                hits.iter().all(|hit| hit.id != "advanced.showCliPill"),
+                "{query}"
+            );
+        }
+        let windows = windows_system();
+        assert!(pill.shown_in(&settings, &windows));
+        assert!(find("advanced.compactCliPill").is_none());
+        assert!(find("advanced.allowedPrograms").is_none());
+        assert!(find("advanced.programs").is_none());
+        let advanced: Vec<&str> = ROWS
+            .iter()
+            .filter(|row| row.pane == Pane::Advanced && row.shown_in(&settings, &installed))
+            .filter(|row| row.section == "Automation")
+            .map(|row| row.id)
+            .collect();
+        assert_eq!(advanced, ["advanced.automationRules"]);
+    }
+
+    #[test]
+    fn the_old_chinese_control_switch_name_still_finds_the_command_line_plugin() {
+        let settings = Settings::default();
+        let installed = System {
+            official_cli_installed: true,
+            ..mac_system()
+        };
+        crate::i18n::with_locale(crate::i18n::Locale::SimplifiedChinese, || {
+            for query in ["允许程序控制 Ardia", "显示控制胶囊"] {
+                assert!(
+                    search_in(query, &settings, &installed)
+                        .iter()
+                        .any(|hit| hit.id == "plugins.cli"),
+                    "{query}"
+                );
+            }
+        });
     }
 
     #[test]

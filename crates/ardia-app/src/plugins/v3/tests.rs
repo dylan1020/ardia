@@ -448,6 +448,35 @@ fn turning_on_from_settings_reports_running_only_once_the_start_settles_not_when
 }
 
 #[test]
+fn removing_your_plugin_checks_the_plugin_json_on_disk_not_the_one_read_before() {
+    let world = World::new();
+    let dir = world.plugin("notes", manifest("notes", json!({})), &[("main.ts", "")]);
+    let route = super::settings_route::Route {
+        v3: Some(&world.manager),
+    };
+    let asked = route
+        .removal_identity("notes")
+        .expect("Ardia can remove it");
+    std::fs::write(
+        dir.join("plugin.json"),
+        manifest("notes", json!({ "process": ["git"] })).to_string(),
+    )
+    .unwrap();
+    let refused = route.remove("notes", &asked);
+    assert!(!refused.removed, "{refused:?}");
+    assert!(
+        dir.join("plugin.json").is_file(),
+        "a plugin.json changed while the dialog was open is never deleted"
+    );
+    world.manager.discover();
+    let fresh = route.removal_identity("notes").expect("still removable");
+    assert_ne!(fresh, asked);
+    assert!(route.remove("notes", &fresh).removed);
+    assert!(!dir.exists());
+    assert_eq!(world.manager.shutdown(), 0);
+}
+
+#[test]
 fn a_broken_entrypoint_is_reported_and_leaves_nothing_running() {
     let world = World::new();
     world.plugin(

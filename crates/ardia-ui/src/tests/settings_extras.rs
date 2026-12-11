@@ -706,6 +706,55 @@ fn what_it_gets_always_lists_the_plugins_access(cx: &mut TestAppContext) {
     assert!(shown(cx, handle.into(), "plugin-gets:1"));
 }
 
+#[gpui::test]
+fn the_command_line_page_holds_the_control_pill_switch_and_the_programs_you_let_in(
+    cx: &mut TestAppContext,
+) {
+    let (host, handle) = plugins_pane(cx);
+    click(cx, handle.into(), "official:cli");
+    assert!(shown(cx, handle.into(), "plugin-control-pill"));
+    assert!(
+        !shown(cx, handle.into(), "approval:k1"),
+        "no grants, no list"
+    );
+    assert!(host.store().snapshot().settings.show_cli_pill);
+    click(cx, handle.into(), "toggle:showCliPill");
+    assert!(!host.store().snapshot().settings.show_cli_pill);
+
+    host.set_settings_value(
+        crate::settings::data::SettingsQuery::ControlApprovals,
+        serde_json::json!({"approvals": [{"key": "k1", "name": "python3", "signedBy": "Not signed"}], "doorbell": true}),
+    );
+    handle.update(cx, |_, _, cx| cx.notify()).expect("open");
+    assert!(shown(cx, handle.into(), "approval:k1"));
+    let chinese = crate::i18n::with_locale(crate::i18n::Locale::SimplifiedChinese, || {
+        crate::i18n::tr(crate::settings::data::ALLOWED_PROGRAMS_BASE).to_owned()
+    });
+    assert_ne!(chinese, crate::settings::data::ALLOWED_PROGRAMS_BASE);
+    send(cx, handle, "settings:sub:approval:revoke:k1");
+    assert!(
+        host.settings_calls()
+            .contains(&crate::settings::data::SettingsCall::RevokeApproval(
+                "k1".into()
+            ))
+    );
+
+    send(cx, handle, "settings:extras:open:demo");
+    assert!(!shown(cx, handle.into(), "plugin-control-pill"));
+    assert!(!shown(cx, handle.into(), "approval:k1"));
+
+    let mut yours = details();
+    yours[0].official = false;
+    host.set_plugin_details(yours);
+    send(cx, handle, "settings:extras:open:cli");
+    assert!(shown(cx, handle.into(), "plugin-state"));
+    assert!(
+        !shown(cx, handle.into(), "plugin-control-pill"),
+        "a plugin of yours named cli isn't Command Line"
+    );
+    assert!(!shown(cx, handle.into(), "approval:k1"));
+}
+
 fn setup_field_focused(cx: &mut TestAppContext, handle: WindowHandle<SettingsWindowView>) -> bool {
     handle
         .update(cx, |view, window, cx| {

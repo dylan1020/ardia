@@ -79,7 +79,9 @@ says it has no special access. Installing an official plugin turns it on.
   still has a switch that turns it off. Settings › Advanced › Let programs control Ardia is available
   where Command Line isn't offered. It also lets existing profiles turn off control when Command Line
   is absent. Programs that aren't part of Ardia still ring the doorbell and
-  are listed under Programs you let in.
+  are listed under Programs you let in on Command Line's page, which also holds Show the control
+  pill. Settings › Advanced keeps only Automation rules for Command Line installs; Let programs
+  control Ardia and Show the control pill sit there only while Command Line isn't installed.
 - A toggle saves first, then brings the runtime in line with the latest saved grants one plugin
   change at a time, so a quick off and on never leaves an enabled plugin stopped. A grant that
   can't be saved is shown on the plugin's row and never kept; turning off still stops the plugin and says

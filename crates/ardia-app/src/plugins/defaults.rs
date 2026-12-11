@@ -112,7 +112,6 @@ pub const CONFIG_SETTING_KEYS: &[&str] = &[
     "adaptTextToColor",
     "showProfileDots",
     "mouseButtonsSwitchProfiles",
-    "compactCliPill",
     "shortcuts",
     "mouseShortcuts",
     "mouseGestures",

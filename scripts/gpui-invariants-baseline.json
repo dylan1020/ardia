@@ -10,8 +10,8 @@
     "tabs"
   ],
   "settingsSections": [
+    "advanced/Automation",
     "advanced/Browsing",
-    "advanced/Command line and automation",
     "advanced/Performance",
     "advanced/Switching engines",
     "advanced/Web engine",

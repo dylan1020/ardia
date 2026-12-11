@@ -174,6 +174,21 @@ fn unknown_fields_from_newer_builds_survive_a_save() {
 }
 
 #[test]
+fn a_retired_compact_control_pill_setting_loads_and_is_dropped_on_save() {
+    let mut doc = fixture();
+    doc["settings"]["compactCliPill"] = json!(true);
+    let (state, report, _dir) = load(&doc);
+    assert_eq!(report.dropped_rows, 0);
+    let saved = state.to_session_value();
+    assert!(saved["settings"].get("compactCliPill").is_none());
+    doc["settings"]
+        .as_object_mut()
+        .unwrap()
+        .remove("compactCliPill");
+    assert_same_document(&launch_stamped(&doc, &state), &saved);
+}
+
+#[test]
 fn missing_fields_take_their_defaults() {
     let doc = json!({
         "version": 11,

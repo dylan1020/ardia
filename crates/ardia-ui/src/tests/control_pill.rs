@@ -31,7 +31,6 @@ fn control_pill_renders_app_icon_and_handles_stop_and_hide(cx: &mut TestAppConte
                     name: "Claude Code".into(),
                     app: Some("/Applications/Claude.app".into()),
                 }),
-                compact: false,
                 hidden: false,
             });
         });
@@ -86,9 +85,7 @@ fn control_pill_renders_app_icon_and_handles_stop_and_hide(cx: &mut TestAppConte
 }
 
 #[gpui::test]
-fn control_pill_keeps_stop_and_hide_inside_narrow_panes_with_long_caller_names(
-    cx: &mut TestAppContext,
-) {
+fn control_pill_is_only_an_icon_stop_and_hide_whatever_the_caller_name(cx: &mut TestAppContext) {
     let browser = Browser::open_with(cx, |host| {
         host.stage(|staged| {
             staged.program_control = Some(ProgramControl {
@@ -99,20 +96,21 @@ fn control_pill_keeps_stop_and_hide_inside_narrow_panes_with_long_caller_names(
                         .into(),
                     app: None,
                 }),
-                compact: false,
                 hidden: false,
             });
         });
     });
     frames(&browser, cx, 400);
-    let wide_caller = browser
-        .bounds(cx, "control-pill-caller")
-        .expect("wide caller bounds");
+    let wide_shell = browser
+        .bounds(cx, "control-pill-shell")
+        .expect("wide shell bounds");
 
     VisualTestContext::from_window(browser.handle.into(), cx)
         .simulate_resize(size(px(520.0), px(600.0)));
     frames(&browser, cx, 400);
 
+    assert!(browser.bounds(cx, "control-pill-label").is_none());
+    assert!(browser.bounds(cx, "control-pill-caller").is_none());
     let pill = browser
         .bounds(cx, "control-pill")
         .expect("control pill bounds");
@@ -122,12 +120,6 @@ fn control_pill_keeps_stop_and_hide_inside_narrow_panes_with_long_caller_names(
     let icon = browser
         .bounds(cx, "control-pill-icon")
         .expect("control pill icon bounds");
-    let label = browser
-        .bounds(cx, "control-pill-label")
-        .expect("control pill label bounds");
-    let caller = browser
-        .bounds(cx, "control-pill-caller")
-        .expect("control pill caller bounds");
     let stop = browser
         .bounds(cx, "control-pill-stop")
         .expect("stop button bounds");
@@ -135,19 +127,13 @@ fn control_pill_keeps_stop_and_hide_inside_narrow_panes_with_long_caller_names(
         .bounds(cx, "control-pill-hide")
         .expect("hide button bounds");
 
+    assert_eq!(shell.size.width, wide_shell.size.width);
+    assert!(shell.size.width < px(160.0), "{:?}", shell.size);
     assert!(shell.left() >= pill.left() - px(1.0));
     assert!(shell.right() <= pill.right() + px(1.0));
     assert!(icon.left() >= shell.left());
     assert!(icon.top() >= shell.top() && icon.bottom() <= shell.bottom() + px(1.0));
-    assert!(label.left() >= icon.right());
-    assert!(label.right() <= stop.left() + px(1.0));
-    assert!(label.top() >= shell.top() && label.bottom() <= shell.bottom() + px(1.0));
-    assert!(caller.left() >= label.left());
-    assert!(caller.right() <= label.right() + px(1.0));
-    assert!(caller.right() <= shell.right() + px(1.0));
-    assert!(caller.size.width > px(0.0));
-    assert!(caller.size.width < wide_caller.size.width);
-    assert!(stop.left() >= shell.left());
+    assert!(icon.right() <= stop.left());
     assert!(stop.right() <= hide.left());
     assert!(stop.top() >= shell.top() && stop.bottom() <= shell.bottom() + px(1.0));
     assert!(hide.right() <= shell.right() + px(1.0));
@@ -165,7 +151,6 @@ fn control_pill_disables_hide_button_while_fading_out(cx: &mut TestAppContext) {
                     name: "Codex".into(),
                     app: None,
                 }),
-                compact: false,
                 hidden: false,
             });
         });
@@ -199,7 +184,6 @@ fn control_pill_disables_hide_button_while_fading_out(cx: &mut TestAppContext) {
                 name: "Codex".into(),
                 app: None,
             }),
-            compact: false,
             hidden: true,
         });
     });
@@ -230,7 +214,6 @@ fn control_pill_stays_visible_during_disconnect_hold(cx: &mut TestAppContext) {
                     name: "Codex".into(),
                     app: None,
                 }),
-                compact: false,
                 hidden: false,
             });
         });
@@ -246,7 +229,6 @@ fn control_pill_stays_visible_during_disconnect_hold(cx: &mut TestAppContext) {
                 name: "Codex".into(),
                 app: None,
             }),
-            compact: false,
             hidden: false,
         });
     });

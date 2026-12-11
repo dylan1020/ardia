@@ -34,13 +34,13 @@ is what Ardia does for it: how it ships, how it's installed, and the contract th
 
 On macOS it's the **Command Line** plugin (`spec/plugins-v3.md`): a
 fresh profile is offered it in Settings › Plugins and onboarding; Install downloads the pinned archive, and turning **Enabled** on in Settings › Plugins activates it.
-Settings › Advanced › Command line has no switch on macOS: it's one line of status ("Not installed." with Open
-Plugins, "On your PATH. It can control Ardia.", or why it isn't on PATH, with Try Again). Once installed it stays: Ardia keeps `~/.local/bin/ardia` linked to its copy in
+Settings › Advanced has no Command Line rows: Command Line's page in Settings › Plugins shows whether `ardia` is on
+PATH, or why it isn't, with Try Again, and holds Show the control pill and Programs you let in. Once installed it stays: Ardia keeps `~/.local/bin/ardia` linked to its copy in
 `~/Library/Application Support/Ardia/Programs/cli/`, makes a new copy when the app brings a new version (checked against
 the signed digest), and runs its after-update actions once per version (`ardia skills install --auto`,
 `ardia skills refresh`, `ardia computer refresh`). **Installed means control is on**: installing turns `cliControl` on
 (the sheet says so), unless you turned control off yourself. An Off you chose, with the control pill's Stop or the switch
-in Settings, stays off across launches; the pill's close button hides the pill without stopping control, and Settings › Advanced › Command line and automation › Show the control pill turns the pill off persistently. When the engine's control server stops itself (it couldn't
+in Settings, stays off across launches; the pill's close button hides the pill without stopping control, and Show the control pill on Command Line's page in Settings › Plugins turns the pill off persistently. When the engine's control server stops itself (it couldn't
 start or listen, or its folder or file check failed), the setting turns off with it and Settings › Advanced shows why, but
 that Off isn't your choice: it is saved as the app's own (`setControlByApp`, an inferred setting). Every write of `cliControl` says whose it is: `setControlByUser` for the Settings switch and the pill's Stop, `setControlByApp` for anything the app decides by itself (a self-stop, Linux's first install), and `controlWriters.test.mjs` fails on any other writer. Counted, never the message:
 `usage_counts.cli_control_self_stop_<cause>` (`policy`, `listen`, `deadline`, `stopped`, `other`).
@@ -56,11 +56,10 @@ it." Installing it moves the link to the new copy and points `CLI/current` into 
 keep working (`usage_counts.plugin_adoptions_waiting` counts these). There's no uninstall from
 Settings; removing the link brings it back at the next launch.
 
-On Linux, Settings › Advanced › Command line installs it from the package (`install.sh --version <app version> --sha256
-<digest>` with a `file://` URL), as before.
+On Linux it's the same Command Line plugin wherever the catalog pins a `linux-x64` archive.
 
 `cliControl` (`state/app/cliControl.ts`) stays the stored key, the control pill stays in the app, and on Linux and in
-older data folders it means what it always did; Linux keeps its switch in Settings › Advanced. While it is on, `ardia`
+older data folders it means what it always did; where Command Line isn't installed its switch is Settings › Advanced › Let programs control Ardia. While it is on, `ardia`
 reaches Ardia two ways (`spec/automation.md`, `spec/control-socket.md`):
 - **The control socket** (`ArdiaControl.sock`, mode 0600) carries the owner's methods. It has no token: the server
   checks that the peer runs as the same user (`getpeereid`) and who the program is: on macOS a hardened program

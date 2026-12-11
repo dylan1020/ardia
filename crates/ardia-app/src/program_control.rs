@@ -276,12 +276,11 @@ impl ControlFailure {
 pub const NO_ANSWER_STATE: &str = "noAnswer";
 
 impl ProgramControlBook {
-    pub fn view(&self, compact: bool, show_pill: bool) -> ProgramControlView {
+    pub fn view(&self, show_pill: bool) -> ProgramControlView {
         ProgramControlView {
             connected: self.runs + if self.cdp_on { self.cdp_connections } else { 0 } > 0,
             runs: self.finished_runs,
             caller: self.caller.clone(),
-            compact,
             hidden: self.dismissed || !show_pill,
         }
     }
@@ -544,17 +543,14 @@ fn pill_shown(view: &ProgramControlView) -> bool {
 fn note_pill_shown(before: &ProgramControlView, after: &ProgramControlView) {
     if !pill_shown(before) && pill_shown(after) {
         ardia_telemetry::counts::count("cli_pill_shows");
-        if after.compact {
-            ardia_telemetry::counts::count("cli_pill_compact_shows");
-        }
     }
 }
 
 impl AppCoordinator {
     pub(crate) fn program_control_view(&self) -> ProgramControlView {
         let settings = &self.store().snapshot().settings;
-        let (compact, show_pill) = (settings.compact_cli_pill, settings.show_cli_pill);
-        self.bridge.lock().program_control.view(compact, show_pill)
+        let show_pill = settings.show_cli_pill;
+        self.bridge.lock().program_control.view(show_pill)
     }
 
     pub(crate) fn dismiss_control_pill_now(&self) {
@@ -901,24 +897,24 @@ mod tests {
     #[test]
     fn the_pill_counts_runs_and_live_devtools_connections() {
         let mut book = ProgramControlBook::default();
-        assert!(!book.view(false, true).connected);
+        assert!(!book.view(true).connected);
         book.hello(1, parse_control_caller(&json!({ "name": "Agent" })));
         book.begin_run(1);
-        let view = book.view(true, true);
-        assert!(view.connected && view.compact);
+        let view = book.view(true);
+        assert!(view.connected);
         assert_eq!(view.caller.expect("caller").name, "Agent");
         book.end_run();
-        assert!(!book.view(false, true).connected);
+        assert!(!book.view(true).connected);
         assert!(
             book.server_changed(&json!({ "state": "on", "connections": 2 }))
                 .changed
         );
-        assert!(book.view(false, true).connected);
+        assert!(book.view(true).connected);
         assert!(
             book.server_changed(&json!({ "state": "off", "connections": 2 }))
                 .changed
         );
-        assert!(!book.view(false, true).connected);
+        assert!(!book.view(true).connected);
         let send = |book: &mut ProgramControlBook, on: bool| {
             book.want(on, None)
                 .then(|| book.next_send().expect("a queued send").args)
@@ -936,21 +932,21 @@ mod tests {
     fn dismissing_hides_the_pill_until_control_or_the_setting_turns_it_back() {
         let mut book = ProgramControlBook::default();
         book.settings_seen(true, true);
-        assert!(!book.view(false, true).hidden);
+        assert!(!book.view(true).hidden);
         assert!(book.dismiss());
         assert!(!book.dismiss());
-        assert!(book.view(false, true).hidden);
+        assert!(book.view(true).hidden);
         book.settings_seen(true, true);
-        assert!(book.view(false, true).hidden);
+        assert!(book.view(true).hidden);
         book.settings_seen(false, true);
-        assert!(!book.view(false, true).hidden);
+        assert!(!book.view(true).hidden);
         book.settings_seen(true, true);
         book.dismiss();
         book.settings_seen(true, false);
-        assert!(book.view(false, false).hidden);
+        assert!(book.view(false).hidden);
         book.settings_seen(true, true);
-        assert!(!book.view(false, true).hidden);
-        assert!(book.view(false, false).hidden);
+        assert!(!book.view(true).hidden);
+        assert!(book.view(false).hidden);
     }
 
     #[test]
@@ -981,7 +977,7 @@ mod tests {
         let older =
             book.server_changed(&json!({ "state": "on", "connections": 1, "generation": 0 }));
         assert_eq!(older, Applied::default());
-        assert!(!book.view(false, true).connected);
+        assert!(!book.view(true).connected);
     }
 
     #[test]

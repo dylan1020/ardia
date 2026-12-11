@@ -50,8 +50,8 @@ Issue #717. Config files and themes are `spec/config.md`; page scripting over CD
   They live in `<data dir>/ArdiaControlApprovals.json` (0600 with no access list, read only if it's a private regular
   file of the user's with no access list letting anyone else in, from a folder that passes the same check, and written
   by an `O_EXCL` temp file stripped of any inherited access list and flushed to disk (`F_FULLFSYNC`, `fsync` where
-  that isn't supported), then a rename and a flush of the folder, so a grant reported saved survives a power loss), are listed in Settings › Advanced › Command line and automation ›
-  Programs you let in, and removing one there closes its open connections; a 30-minute one also closes them when it
+  that isn't supported), then a rename and a flush of the folder, so a grant reported saved survives a power loss), are listed under Programs you let in on the Command Line plugin's page in Settings › Plugins
+  (shown only while there is one), and removing one there closes its open connections; a 30-minute one also closes them when it
   runs out, at the approval's own end time on the wall clock (sleep included), and after that end no line it sends is
   run and no new event is sent to it (only a frame already being written to it may finish). One doorbell shows at a time. Connections share one only when they come
   from the same process (pid and pid version from the audit token) with the same identity; another process gets its
@@ -601,7 +601,7 @@ an aborted query is cancelled (the program is killed). The program prints `[{"ti
 the request arrives until its reply is written, then the usual 3 s hold. A `run`, `apply` or `caller` on a connection whose
 `hello` named a caller puts that name (and app icon) on the pill, the most recent one winning (`spec/cli.md`). The indicator combines CDP connections and
 socket runs; neither overwrites the other. `hello`, `commands`, `windows`, `workspace` and `subscribe` don't show it, so a hooks
-runner connected all day doesn't keep it up. Stop turns control off and hides it at once; the close button hides the pill without stopping control until control is toggled off and back on, Ardia restarts or Settings › Advanced › Command line and automation › Show the control pill is turned back on. Turning Show the control pill off in Settings hides the pill persistently (programs can't change `showCliPill` through `config.json` or the control socket).
+runner connected all day doesn't keep it up. Stop turns control off and hides it at once; the close button hides the pill without stopping control until control is toggled off and back on, Ardia restarts or Show the control pill (on the Command Line plugin's page in Settings › Plugins, or Settings › Advanced › Automation where Command Line isn't installed) is turned back on. Turning Show the control pill off hides the pill persistently (programs can't change `showCliPill` through `config.json` or the control socket).
 
 ## The ardia command
 

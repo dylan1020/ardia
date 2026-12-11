@@ -238,7 +238,7 @@ ardia scripts uninstall tidy-news
 
 `test` runs the script once in a background tab of its own and reports what ran, what it logged and what threw. Ardia reads these header keys: `@name`, `@namespace`, `@version`, `@description`, `@match`, `@exclude-match`, `@include`, `@exclude`, `@run-at`, `@inject-into` and `@noframes`. There are no `GM_*` APIs. Relative imports are bundled into the script.
 
-Installed scripts run while the **Command Line** plugin is on. Where Command Line isn't offered, they run while **Settings › Advanced › Let programs control Ardia** is on.
+Installed scripts run while control is on. Where Command Line is installed, that's its switch in **Settings › Plugins**. Where Command Line isn't offered, or isn't installed but control was left on, they run while **Settings › Advanced › Let programs control Ardia** is on, and turning that off stops them.
 
 <Callout type="info">
   Prefer a userscript manager? Install Tampermonkey or Violentmonkey from the Chrome Web Store and turn on **Allow User Scripts** for it. See [Chrome extensions](/plugins#chrome-extensions).

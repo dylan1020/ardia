@@ -667,28 +667,6 @@ fn crash_details_show_a_running_watch_and_stop_it(cx: &mut TestAppContext) {
 }
 
 #[gpui::test]
-fn allowed_programs_list_and_revoke(cx: &mut TestAppContext) {
-    let (host, handle) = settings(cx);
-    host.set_settings_value(
-        SettingsQuery::ControlApprovals,
-        json!({"approvals": [{"key": "k1", "name": "python3", "signedBy": "Not signed"}], "doorbell": true}),
-    );
-    click(cx, handle.into(), "settings-pane:Advanced");
-    handle
-        .update(cx, |view, _, cx| {
-            view.reveal("advanced.allowedPrograms", cx)
-        })
-        .expect("open");
-    cx.run_until_parked();
-    assert!(shown(cx, handle.into(), "approval:k1"));
-    send(cx, handle, "settings:sub:approval:revoke:k1");
-    assert!(
-        host.settings_calls()
-            .contains(&SettingsCall::RevokeApproval("k1".into()))
-    );
-}
-
-#[gpui::test]
 fn an_extension_search_engine_shows_the_controlling_row(cx: &mut TestAppContext) {
     let (host, handle) = settings(cx);
     host.dispatch(ardia_state::Action::UpdateSettings {

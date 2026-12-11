@@ -294,7 +294,7 @@ fn parse_value<T: DeserializeOwned>(value: &Value, valid: fn(&T) -> bool) -> Opt
     T::deserialize(value).ok().filter(valid)
 }
 
-pub const RETIRED_SETTING_KEYS: [&str; 7] = [
+pub const RETIRED_SETTING_KEYS: [&str; 8] = [
     "hideBookmarksBarImport",
     "keepTopAppsRunning",
     "profileSwitcherIcons",
@@ -302,6 +302,7 @@ pub const RETIRED_SETTING_KEYS: [&str; 7] = [
     "cleanUpInactiveTabsAfterHours",
     "chosen",
     "inferred",
+    "compactCliPill",
 ];
 
 macro_rules! settings {
@@ -449,7 +450,6 @@ settings! {
     allow_javascript_from_apple_events: "allowJavaScriptFromAppleEvents" => bool = false, any, false;
     cli_control: "cliControl" => bool = false, any, false;
     show_cli_pill: "showCliPill" => bool = true, any, true;
-    compact_cli_pill: "compactCliPill" => bool = false, any, true;
     show_bookmarks: "showBookmarks" => bool = true, any, true;
     bookmarks_bar: "bookmarksBar" => BookmarksBar = BookmarksBar::Never, any, true;
     bookmarks_import_dismissed: "bookmarksImportDismissed" => bool = false, any, false;
@@ -907,8 +907,18 @@ mod tests {
         keys.dedup();
         assert_eq!(keys.len(), SETTINGS.len());
         assert_eq!(Settings::from_value(Some(&Value::Object(fields))), defaults);
-        assert_eq!(SETTINGS.len(), 146);
+        assert_eq!(SETTINGS.len(), 145);
         assert_eq!(SETTINGS.iter().filter(|s| !s.config_file).count(), 18);
+    }
+
+    #[test]
+    fn a_saved_or_synced_compact_cli_pill_is_dropped_on_load() {
+        let loaded = Settings::from_value(Some(
+            &json!({ "compactCliPill": true, "showCliPill": false }),
+        ));
+        assert_eq!(loaded.get("compactCliPill"), None);
+        assert!(!loaded.extra.contains_key("compactCliPill"));
+        assert!(!loaded.show_cli_pill);
     }
 
     #[test]

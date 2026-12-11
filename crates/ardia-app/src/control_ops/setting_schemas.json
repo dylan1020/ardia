@@ -1133,15 +1133,6 @@
   "synced": true
  },
  {
-  "key": "compactCliPill",
-  "schema": {
-   "type": "boolean"
-  },
-  "default": false,
-  "writable": true,
-  "synced": true
- },
- {
   "key": "showBookmarks",
   "schema": {
    "type": "boolean"

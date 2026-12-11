@@ -65,7 +65,6 @@ pub struct ProgramControl {
     pub connected: bool,
     pub runs: u64,
     pub caller: Option<ControlCaller>,
-    pub compact: bool,
     pub hidden: bool,
 }
 
@@ -838,7 +837,6 @@ impl ControlPresence {
         }
         if let Some(shown) = self.shown.as_mut() {
             shown.connected = control.connected;
-            shown.compact = control.compact;
             shown.hidden = control.hidden;
         }
         self.hide_at.is_some() || appear.running(now) || (!self.live && self.shown.is_some())
@@ -1692,12 +1690,10 @@ fn control_pill_badge(c: &Chrome, control: &ProgramControl, line: &str) -> AnyEl
         .flex()
         .items_center()
         .justify_center()
-        .when(control.compact, |this| {
-            this.tooltip(crate::primitives::controls::tooltip(
-                SharedString::from(line.to_owned()),
-                &p,
-            ))
-        })
+        .tooltip(crate::primitives::controls::tooltip(
+            SharedString::from(line.to_owned()),
+            &p,
+        ))
         .child(badge)
         .into_any_element()
 }
@@ -1713,7 +1709,6 @@ fn control_pill(
     let p = *c.p;
     let (lead, name, rest) = control_line(control.caller.as_ref());
     let line = format!("{lead}{name}{rest}");
-    let has_name = !name.is_empty();
     let stop_button = {
         let button = PillButton::new("control-pill-stop", "Stop", c.p)
             .chip()
@@ -1757,49 +1752,10 @@ fn control_pill(
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(if control.compact { space::S } else { space::M }))
+        .gap(px(space::S))
         .pl(px(space::S))
         .pr(px(space::XS))
         .child(control_pill_badge(c, control, &line))
-        .when(!control.compact, |this| {
-            this.child(
-                div()
-                    .debug_selector(|| "control-pill-label".into())
-                    .flex_shrink(1.0)
-                    .min_w_0()
-                    .overflow_hidden()
-                    .flex()
-                    .flex_row()
-                    .items_center()
-                    .whitespace_nowrap()
-                    .text_size(px(crate::primitives::tokens::type_size::small()))
-                    .text_color(p.text_secondary)
-                    .when(!lead.is_empty(), |this| {
-                        this.child(
-                            div()
-                                .flex_none()
-                                .when(!has_name, |this| {
-                                    this.font_weight(FontWeight::MEDIUM).text_color(p.text)
-                                })
-                                .child(SharedString::from(lead)),
-                        )
-                    })
-                    .when(has_name, |this| {
-                        this.child(
-                            div()
-                                .debug_selector(|| "control-pill-caller".into())
-                                .flex_shrink(1.0)
-                                .min_w_0()
-                                .overflow_hidden()
-                                .text_ellipsis()
-                                .font_weight(FontWeight::SEMIBOLD)
-                                .text_color(p.text)
-                                .child(SharedString::from(name)),
-                        )
-                    })
-                    .child(div().flex_none().child(SharedString::from(rest))),
-            )
-        })
         .child(
             div()
                 .flex_none()
@@ -2299,7 +2255,6 @@ mod tests {
                 name: "Agent".into(),
                 app: None,
             }),
-            compact: false,
             hidden: false,
         };
         pill.sync(&on, false, start);

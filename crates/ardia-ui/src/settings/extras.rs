@@ -1006,7 +1006,26 @@ pub fn plugin_page(view: &SettingsWindowView, name: &str) -> AnyElement {
         }
         top.push(tagged("plugin-programs".into(), programs));
     }
+    let control_plugin = detail.official && name == CONTROL_PLUGIN;
+    if control_plugin {
+        top.push(tagged(
+            "plugin-control-pill".into(),
+            row("plugin-control-pill", &p)
+                .title("Show the control pill")
+                .description(crate::settings::rows::CONTROL_PILL_LINE)
+                .child(crate::settings::panes::setting_toggle(view, "showCliPill")),
+        ));
+    }
     blocks.push(rows_group(&p, top));
+    if control_plugin {
+        let allowed = crate::settings::general_subpages::approval_rows(view);
+        if !allowed.is_empty() {
+            blocks.push(section(&p, crate::i18n::t("Programs you let in")));
+            let description = crate::settings::general_subpages::allowed_programs_description(view);
+            blocks.push(intro(&p, crate::i18n::tr(&description)));
+            blocks.push(rows_group(&p, allowed));
+        }
+    }
     if detail.password_manager && detail.active {
         blocks.push(section(&p, "Password manager"));
         let using = profiles_using(view, name);

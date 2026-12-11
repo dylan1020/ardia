@@ -143,7 +143,6 @@ pub const DESCRIBED: &[(&str, &str)] = &[
     ("adaptTextToColor", "must be true or false"),
     ("showProfileDots", "must be true or false"),
     ("mouseButtonsSwitchProfiles", "must be true or false"),
-    ("compactCliPill", "must be true or false"),
     ("shortcuts", "must be an object"),
     ("mouseShortcuts", "must be an object"),
     ("mouseGestures", "must be true or false"),

@@ -102,7 +102,6 @@
   "showFullUrl": false,
   "allowJavaScriptFromAppleEvents": false,
   "cliControl": true,
-  "compactCliPill": false,
   "showBookmarks": true,
   "bookmarksBar": "never",
   "bookmarksImportDismissed": false,

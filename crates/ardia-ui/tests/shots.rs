@@ -1723,7 +1723,7 @@ mod mac {
 
     fn shoot_the_plugins_settings() {
         use ardia_ui::settings::rows::Pane;
-        let open = |pane: Pane| {
+        let open = |pane: Pane, look: &str| {
             let platform = gpui_platform::current_platform(true);
             let mut cx = HeadlessAppContext::with_platform(
                 platform.text_system(),
@@ -1735,7 +1735,7 @@ mod mac {
             host.open_window(WindowKind::Main, Some("https://example.com/docs/start"))
                 .expect("a window");
             host.dispatch(Action::UpdateSettings {
-                patch: SettingsPatch::new().set("appearance", "light"),
+                patch: SettingsPatch::new().set("appearance", look),
                 from_sync: false,
             });
             plugins_host(&host);
@@ -1755,35 +1755,62 @@ mod mac {
             shot.settle();
             shot
         };
-        let mut list = open(Pane::Plugins);
-        list.save("settings-plugins-list", 0, 2000);
-        let row = list
-            .cx
-            .update_window(list.handle, |_, window, _| {
-                window.debug_bounds("official:cli")
-            })
-            .expect("the window is open")
-            .expect("the Command Line row");
-        press(
-            &mut list,
-            Point {
-                x: row.origin.x + Pixels::from(120.0),
-                y: row.center().y,
-            },
-        );
-        list.save("settings-plugins-command-line", 0, 2000);
-        let mut advanced = open(Pane::Advanced);
-        advanced
-            .cx
-            .update_window(advanced.handle, |root, _, cx| {
-                let view = root
-                    .downcast::<ardia_ui::settings::SettingsWindowView>()
-                    .expect("the settings view");
-                view.update(cx, |view, cx| view.reveal("advanced.allowedPrograms", cx));
-            })
-            .expect("the window is open");
-        advanced.settle();
-        advanced.save("settings-advanced-command-line", 0, 2000);
+        for look in ["light", "dark"] {
+            let mut list = open(Pane::Plugins, look);
+            list.save(&format!("settings-plugins-list-{look}"), 0, 2000);
+            let row = list
+                .cx
+                .update_window(list.handle, |_, window, _| {
+                    window.debug_bounds("official:cli")
+                })
+                .expect("the window is open")
+                .expect("the Command Line row");
+            press(
+                &mut list,
+                Point {
+                    x: row.origin.x + Pixels::from(120.0),
+                    y: row.center().y,
+                },
+            );
+            list.save(&format!("settings-plugins-command-line-{look}"), 0, 2000);
+            let mut advanced = open(Pane::Advanced, look);
+            advanced
+                .cx
+                .update_window(advanced.handle, |root, _, cx| {
+                    let view = root
+                        .downcast::<ardia_ui::settings::SettingsWindowView>()
+                        .expect("the settings view");
+                    view.update(cx, |view, cx| view.reveal("advanced.automationRules", cx));
+                })
+                .expect("the window is open");
+            advanced.settle();
+            advanced.save(&format!("settings-advanced-automation-{look}"), 0, 2000);
+        }
+    }
+
+    fn shoot_the_control_pill() {
+        for look in ["light", "dark"] {
+            let mut shot = Shot::open(|host, _| {
+                host.dispatch(Action::UpdateSettings {
+                    patch: SettingsPatch::new().set("appearance", look),
+                    from_sync: false,
+                });
+                host.stage(|staged| {
+                    staged.program_control =
+                        Some(ardia_ui::window::page_overlays::ProgramControl {
+                            connected: true,
+                            runs: 1,
+                            caller: Some(ardia_ui::window::page_overlays::ControlCaller {
+                                name: "Claude Code".into(),
+                                app: None,
+                            }),
+                            hidden: false,
+                        });
+                });
+            });
+            shot.settle();
+            shot.save(&format!("control-pill-{look}"), 0, 2000);
+        }
     }
 
     fn shoot_settings_in_each_language() {
@@ -3150,6 +3177,7 @@ mod mac {
                 shoot_the_theme_editor_hex_field_in_settings,
             ),
             ("settings-plugins", shoot_the_plugins_settings),
+            ("control-pill", shoot_the_control_pill),
             ("tab-containers", shoot_tab_containers),
             (
                 "new-tab-insert",
