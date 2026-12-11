@@ -2768,6 +2768,7 @@ impl AppCoordinator {
             let applied = bridge.applied.entry(tab.clone()).or_default();
             if fresh {
                 applied.zoom = state.settings.page_zoom();
+                applied.pinned = false;
             }
             if woke {
                 applied.asleep = false;
@@ -6719,6 +6720,54 @@ mod tests {
         assert!(!world.app.bridge.lock().hard_reload_on_bind.contains(&tab));
         world.pump();
         assert_eq!(hard_reload_count(&world, opening), 1);
+    }
+
+    #[test]
+    fn a_pinned_tab_moved_onto_a_new_engine_page_places_that_page_pinned() {
+        let world = World::new(1);
+        let window = world.app.store().snapshot().window_order[0].clone();
+        let tab = world.hidden[0].clone();
+        world
+            .app
+            .dispatch_action(Action::SetPin {
+                tab: tab.clone(),
+                pin: Some(ardia_state::model::TabPin::Row),
+            })
+            .unwrap();
+        world.pump();
+        let pinned_places = |page: EngineTabId| {
+            world
+                .engine
+                .calls()
+                .into_iter()
+                .filter(|call| {
+                    matches!(
+                        call,
+                        MockCall::Window(_, ardia_engine::WindowCommand::PlaceTab { tab, pinned: true, .. })
+                            if *tab == page
+                    )
+                })
+                .count()
+        };
+        assert_eq!(pinned_places(world.engine_tab(&tab)), 1);
+        let profile = world.app.store().snapshot().tabs[&tab].profile_id.clone();
+        let ep = world.app.engine_profile(&profile).unwrap();
+        let ew = world.app.engine_window(&window).unwrap();
+        let fresh = world
+            .engine
+            .open_tab(
+                ew,
+                OpenTab {
+                    url: "https://hidden-0.example/".into(),
+                    profile: ep,
+                    foreground: false,
+                    container: None,
+                },
+            )
+            .unwrap();
+        world.app.bind_tab_in(&tab, fresh, &window, Some(ep));
+        world.pump();
+        assert_eq!(pinned_places(fresh), 1);
     }
 
     #[test]
