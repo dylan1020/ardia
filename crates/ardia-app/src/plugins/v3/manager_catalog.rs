@@ -5,6 +5,7 @@ use std::sync::Arc;
 use ardia_shell::HostModule;
 use ardia_ui::host::{LinkedProgram, OfficialPlugin, OfficialPluginState, PluginDetail};
 use ardia_ui::plugins::model::{PluginPrograms, PluginRemoval, ProgramsStatus, RemovalIdentity};
+use sha2::{Digest, Sha256};
 
 use super::super::host::{self, PluginCtx};
 use super::super::manifest::ManifestV3;
@@ -561,9 +562,14 @@ impl Manager {
 
     fn user_removal_identity_with(&self, id: &str, hash: &str) -> Option<RemovalIdentity> {
         let detail = self.user_detail(id).filter(|detail| detail.removable)?;
+        let written = self
+            .folder(id)
+            .and_then(|dir| super::super::discovery::read_manifest_text(&dir))
+            .map(|text| format!("{:x}", Sha256::digest(text.as_bytes())))
+            .unwrap_or_default();
         Some(RemovalIdentity {
             official: false,
-            folder_id: format!("v3:user:{}:{hash}", detail.name),
+            folder_id: format!("v3:user:{}:{hash}:{written}", detail.name),
         })
     }
 

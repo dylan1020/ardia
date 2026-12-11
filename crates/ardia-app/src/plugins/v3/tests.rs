@@ -477,6 +477,36 @@ fn removing_your_plugin_checks_the_plugin_json_on_disk_not_the_one_read_before()
 }
 
 #[test]
+fn removing_your_plugin_refuses_when_its_version_or_main_changed_while_asking() {
+    for (field, changed) in [("version", json!("2.0.0")), ("main", json!("other.ts"))] {
+        let world = World::new();
+        let mut first = manifest("notes", json!({}));
+        first["version"] = json!("1.0.0");
+        let dir = world.plugin("notes", first.clone(), &[("main.ts", ""), ("other.ts", "")]);
+        let route = super::settings_route::Route {
+            v3: Some(&world.manager),
+        };
+        let asked = route
+            .removal_identity("notes")
+            .expect("Ardia can remove it");
+        let mut edited = first;
+        edited[field] = changed;
+        std::fs::write(dir.join("plugin.json"), edited.to_string()).unwrap();
+        let refused = route.remove("notes", &asked);
+        assert!(!refused.removed, "{field}: {refused:?}");
+        assert!(
+            dir.join("plugin.json").is_file(),
+            "{field}: a plugin.json changed while the dialog was open is never deleted"
+        );
+        world.manager.discover();
+        let fresh = route.removal_identity("notes").expect("still removable");
+        assert!(route.remove("notes", &fresh).removed, "{field}");
+        assert!(!dir.exists(), "{field}");
+        assert_eq!(world.manager.shutdown(), 0);
+    }
+}
+
+#[test]
 fn a_broken_entrypoint_is_reported_and_leaves_nothing_running() {
     let world = World::new();
     world.plugin(
