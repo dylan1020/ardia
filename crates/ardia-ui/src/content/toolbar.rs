@@ -1053,12 +1053,15 @@ fn address(
                     ))
                 })
                 .when(shown.site_controls, |this| {
-                    this.child(bar.field(
-                        "url-site-controls",
-                        Icon::Sliders,
-                        "Site Controls",
-                        site_open,
-                        focus_first(Msg::TogglePopover(Popover::SiteControls)),
+                    this.child(crate::site::parts::track_site_button(
+                        c,
+                        bar.field(
+                            "url-site-controls",
+                            Icon::Sliders,
+                            "Site Controls",
+                            site_open,
+                            focus_first(Msg::TogglePopover(Popover::SiteControls)),
+                        ),
                     ))
                 })
                 .when(developer, |this| {

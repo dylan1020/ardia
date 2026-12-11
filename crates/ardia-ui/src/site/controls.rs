@@ -1,32 +1,25 @@
 use std::rc::Rc;
 
+use ardia_state::TabId;
 use ardia_state::omnibox::url::display_host;
-use ardia_state::settings::SettingsPatch;
 use ardia_state::tabs::Tab;
-use ardia_state::{Action, TabId};
 use ardia_theme::layout::panel;
-use ardia_theme::tokens::{radius, space};
+use ardia_theme::tokens::space;
 use gpui::{AnyElement, Hsla, IntoElement, ParentElement, SharedString, Styled, div, prelude::*};
 
 use crate::msg::{FindMsg, MenuTarget, Msg};
-use crate::popovers::site_controls::reader_rows;
-use crate::primitives::a11y::Accessible;
-use crate::primitives::controls::{
-    PillButton, StepperButton, TextButton, TextLook, Toggle, glass_panel, tooltip,
-};
+use crate::primitives::controls::{PillButton, StepperButton, TextButton, TextLook, glass_panel};
 use crate::primitives::favicon::render_favicon;
 use crate::primitives::icons::Icon;
 use crate::primitives::tokens::{line_height, type_size};
 use crate::scale::px;
-use crate::settings::SettingsDestination;
 use crate::settings::rows::Pane;
 use crate::site::menus::SiteMenu;
 use crate::site::model::{
     self, CertificateView, SecurityLevel, SecurityView, SiteAnswer, SitePanel, SiteSound,
-    TranslateView,
 };
 use crate::site::parts::{
-    self, Chip, Click, ExtensionCell, HIDDEN_ELEMENTS_WIDTH, PanelRow, SECTION_GAP, SECTION_TOP,
+    Chip, Click, ExtensionCell, HIDDEN_ELEMENTS_WIDTH, PanelRow, SECTION_GAP, SECTION_TOP,
     SETTING_BADGE, SETTING_HEIGHT, SITE_PANEL_WIDTH, ZOOM_WIDTH, action_tile, caution, chip_button,
     emit_click, extension_tile, grid_columns, more_button, panel_header, panel_separator,
     section_label, setting_row, site_tokens, tile_grid, tile_row, well,
@@ -220,7 +213,7 @@ fn certificate_details(c: &Chrome, security: &SecurityView) -> Option<AnyElement
     )
 }
 
-pub fn zoom_stepper(c: &Chrome, tab: &Tab, percent: bool) -> AnyElement {
+pub fn zoom_stepper(c: &Chrome, tab: &Tab) -> AnyElement {
     let p = c.p;
     let hint = |command: &str| crate::keybindings::hint(c.state, command);
     let with_hint = |title: &str, command: &str| match hint(command) {
@@ -237,7 +230,7 @@ pub fn zoom_stepper(c: &Chrome, tab: &Tab, percent: bool) -> AnyElement {
         .flex()
         .flex_row()
         .items_center()
-        .gap(px(if percent { space::XXS } else { space::XS }))
+        .gap(px(space::XS))
         .child(
             StepperButton::new(
                 "site-zoom-out",
@@ -247,47 +240,6 @@ pub fn zoom_stepper(c: &Chrome, tab: &Tab, percent: bool) -> AnyElement {
             )
             .on_click(step(-1)),
         )
-        .when(percent, |this| {
-            this.child(
-                div()
-                    .id("site-zoom-reset")
-                    .a11y_button(format!(
-                        "Reset Zoom to {}%",
-                        c.state.settings.page_zoom_percent()
-                    ))
-                    .aria_value(model::zoom_percent(tab.zoom))
-                    .debug_selector(|| "site-zoom-reset".into())
-                    .w(px(44.))
-                    .h(px(20.))
-                    .rounded(px(5.))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_center()
-                    .text_size(px(type_size::small()))
-                    .font_features(crate::primitives::fade_label::tabular_digits())
-                    .text_color(if (tab.zoom - c.state.settings.page_zoom()).abs() < 0.001 {
-                        p.text_secondary
-                    } else {
-                        p.text
-                    })
-                    .hover({
-                        let fill = p.toolbar_hover;
-                        move |s| s.bg(fill)
-                    })
-                    .active({
-                        let fill = p.toolbar_pressed;
-                        move |s| s.bg(fill)
-                    })
-                    .cursor_pointer()
-                    .tooltip(tooltip(
-                        format!("Reset to {}%", c.state.settings.page_zoom_percent()).into(),
-                        p,
-                    ))
-                    .on_click(step(0))
-                    .child(model::zoom_percent(tab.zoom)),
-            )
-        })
         .child(
             StepperButton::new(
                 "site-zoom-in",
@@ -298,176 +250,6 @@ pub fn zoom_stepper(c: &Chrome, tab: &Tab, percent: bool) -> AnyElement {
             .on_click(step(1)),
         )
         .into_any_element()
-}
-
-fn popover_value(c: &Chrome, id: SharedString, title: &'static str, on_click: Click) -> AnyElement {
-    let p = *c.p;
-    let selector = id.to_string();
-    div()
-        .mr(px(-4.))
-        .child(
-            div()
-                .id(gpui::ElementId::Name(id))
-                .debug_selector(move || selector)
-                .h(px(22.))
-                .pl(px(space::M))
-                .pr(px(4.))
-                .rounded(px(radius::control()))
-                .flex()
-                .flex_row()
-                .items_center()
-                .gap(px(space::XS))
-                .cursor_pointer()
-                .hover(move |s| s.bg(p.toolbar_hover))
-                .on_click(move |event, window, cx| {
-                    cx.stop_propagation();
-                    on_click(event, window, cx)
-                })
-                .child(
-                    div()
-                        .text_size(px(type_size::small()))
-                        .text_color(p.text_secondary)
-                        .child(title),
-                )
-                .child(parts::sym(
-                    c,
-                    "chevron.up.chevron.down",
-                    9.,
-                    8.,
-                    p.text_secondary,
-                )),
-        )
-        .into_any_element()
-}
-
-pub fn translate_rows(c: &Chrome, tab: &Tab, view: &TranslateView) -> Vec<AnyElement> {
-    if !view.available || (view.source.is_none() && !view.translated && !view.never) {
-        return Vec::new();
-    }
-    let mut rows = Vec::new();
-    if !view.never {
-        rows.push(
-            PanelRow::new(
-                "site-translate",
-                if view.translated {
-                    format!("Show Original ({})", view.source_name)
-                } else {
-                    format!("Translate to {}", view.target_name)
-                },
-            )
-            .icon(if view.translated {
-                "arrow.uturn.backward"
-            } else {
-                "translate"
-            })
-            .on_click(close_then(
-                c,
-                vec![answer(
-                    &tab.id,
-                    if view.translated {
-                        SiteAnswer::ShowOriginal
-                    } else {
-                        SiteAnswer::Translate
-                    },
-                )],
-            ))
-            .render(c),
-        );
-        rows.push(
-            PanelRow::new("site-translate-other", "Choose Another Language…")
-                .icon("globe")
-                .on_click(language_menu(c, &tab.id))
-                .render(c),
-        );
-    }
-    if !tab.profile_id.is_incognito() {
-        let emit = c.emit.clone();
-        let id = tab.id.clone();
-        rows.push(
-            PanelRow::new("site-never-translate", "Never Translate This Site")
-                .icon("nosign")
-                .accessory(
-                    Toggle::new("site-never-translate-toggle", view.never, c.p)
-                        .label("Never Translate This Site")
-                        .panel()
-                        .on_toggle(move |on, window, cx| {
-                            emit.send(answer(&id, SiteAnswer::NeverTranslate(on)), window, cx)
-                        })
-                        .into_any_element(),
-                )
-                .render(c),
-        );
-    }
-    rows.push(panel_separator(c));
-    rows
-}
-
-fn unread_rows(c: &Chrome, tab: &Tab) -> Option<AnyElement> {
-    let host = ardia_state::omnibox::url::host_of(&tab.url);
-    if tab.url.is_empty() || host.is_empty() || tab.profile_id.is_incognito() {
-        return None;
-    }
-    let settings = &c.state.settings;
-    let patch = |patch: SettingsPatch| {
-        Msg::Store(Action::UpdateSettings {
-            patch,
-            from_sync: false,
-        })
-    };
-    let emit = c.emit.clone();
-    if settings.show_unread_counts {
-        let hidden = settings.unread_hidden_sites.clone();
-        let shown = !hidden.contains(&host);
-        Some(
-            PanelRow::new("site-unread", "Show Unread Count")
-                .icon("app.badge")
-                .accessory(
-                    Toggle::new("site-unread-toggle", shown, c.p)
-                        .label("Show Unread Count")
-                        .panel()
-                        .on_toggle(move |on, window, cx| {
-                            let mut sites = hidden.clone();
-                            sites.retain(|site| *site != host);
-                            if !on {
-                                sites.push(host.clone());
-                            }
-                            emit.send(
-                                patch(SettingsPatch::new().set(
-                                    "unreadHiddenSites",
-                                    serde_json::to_value(sites).unwrap_or_default(),
-                                )),
-                                window,
-                                cx,
-                            )
-                        })
-                        .into_any_element(),
-                )
-                .render(c),
-        )
-    } else {
-        Some(
-            PanelRow::new("site-unread-all", "Show Unread Counts")
-                .icon("app.badge")
-                .detail(Some("All sites"))
-                .accessory(
-                    Toggle::new("site-unread-all-toggle", false, c.p)
-                        .label("Show Unread Counts")
-                        .panel()
-                        .on_toggle(move |on, window, cx| {
-                            emit.send(
-                                patch(
-                                    SettingsPatch::new()
-                                        .set("showUnreadCounts", serde_json::Value::Bool(on)),
-                                ),
-                                window,
-                                cx,
-                            )
-                        })
-                        .into_any_element(),
-                )
-                .render(c),
-        )
-    }
 }
 
 fn site_extensions(c: &Chrome, tab: &Tab, columns: usize) -> Vec<AnyElement> {
@@ -523,7 +305,7 @@ fn site_extensions(c: &Chrome, tab: &Tab, columns: usize) -> Vec<AnyElement> {
         .debug_selector(|| "site-extensions-manage".into())
         .child(
             TextButton::new("site-extensions-manage", "Manage", c.p)
-                .look(TextLook::Link)
+                .look(TextLook::Panel)
                 .pad(0.)
                 .pad_y(0.)
                 .height(crate::primitives::tokens::line_height::caption())
@@ -550,6 +332,65 @@ pub struct PanelPlace {
     pub left: f32,
     pub top: f32,
     pub from_right: bool,
+    pub arrow: Option<f32>,
+}
+
+pub const ARROW_WIDTH: f32 = 20.0;
+pub const ARROW_HEIGHT: f32 = 9.0;
+const ARROW_GAP: f32 = 2.0;
+
+pub fn anchored_place(c: &Chrome, width: f32) -> Option<PanelPlace> {
+    let button = c.ui.site_button.get()?;
+    let scale = crate::scale::current();
+    let design = |value: gpui::Pixels| f32::from(value) / scale;
+    let center = design(button.center().x);
+    let margin = crate::site::PAGE_MARGIN;
+    let left = (center - width / 2.0).clamp(margin, (c.layout.width - width - margin).max(margin));
+    let reach = panel::RADIUS + ARROW_WIDTH / 2.0;
+    Some(PanelPlace {
+        left,
+        top: design(button.bottom()) + ARROW_HEIGHT + ARROW_GAP,
+        from_right: false,
+        arrow: Some((center - left).clamp(reach, (width - reach).max(reach))),
+    })
+}
+
+fn arrow_pointer(p: &crate::look::Palette, glass: bool) -> AnyElement {
+    let fill = p.popover_fill;
+    let edge = p.popover_border;
+    let hairline = !glass;
+    gpui::canvas(
+        |_, _, _| {},
+        move |bounds, _, window, _| {
+            let scale = crate::scale::current();
+            let seam = gpui::px(2.0 * scale);
+            let (left, right, top, bottom) =
+                (bounds.left(), bounds.right(), bounds.top(), bounds.bottom());
+            let mut body = gpui::PathBuilder::fill();
+            body.move_to(gpui::point(left, bottom + seam));
+            body.line_to(gpui::point(left, bottom));
+            body.line_to(gpui::point(bounds.center().x, top));
+            body.line_to(gpui::point(right, bottom));
+            body.line_to(gpui::point(right, bottom + seam));
+            body.close();
+            if let Ok(path) = body.build() {
+                window.paint_path(path, fill);
+            }
+            if hairline {
+                let mut line = gpui::PathBuilder::stroke(gpui::px(scale));
+                line.move_to(gpui::point(left, bottom));
+                line.line_to(gpui::point(bounds.center().x, top));
+                line.line_to(gpui::point(right, bottom));
+                if let Ok(path) = line.build() {
+                    window.paint_path(path, edge);
+                }
+            }
+        },
+    )
+    .absolute()
+    .w(px(ARROW_WIDTH))
+    .h(px(ARROW_HEIGHT))
+    .into_any_element()
 }
 
 pub fn site_controls_panel(
@@ -576,7 +417,6 @@ pub fn site_controls_panel(
         && ardia_state::engines::tab_engine(c.state, tab.id.as_str())
             == ardia_state::model::PageEngine::Webkit;
     let switchable = ardia_state::engines::switchable_engine(settings, url);
-    let page_engine = ardia_state::engines::tab_engine(c.state, tab.id.as_str());
     let cast_tile = !video && origin.is_some();
     let mut tiles = Vec::new();
     if web {
@@ -787,109 +627,6 @@ pub fn site_controls_panel(
             body.push(details);
         }
     }
-    if expanded == Expanded::More {
-        body.push(panel_separator(c));
-        body.push(
-            PanelRow::new("site-zoom", "Zoom")
-                .icon("plus.magnifyingglass")
-                .accessory(zoom_stepper(c, tab, true))
-                .render(c),
-        );
-        if origin.is_some() && !cast_tile {
-            body.push(
-                PanelRow::new("site-cast-row", "Cast…")
-                    .icon("tv.and.mediabox")
-                    .on_click(close_then(
-                        c,
-                        vec![Msg::Cast(crate::host::CastCommand::Show(tab.id.clone()))],
-                    ))
-                    .render(c),
-            );
-        }
-        if engine_choice && origin.is_some() && switchable {
-            let other = ardia_state::engines::other_engine(page_engine);
-            body.push(
-                PanelRow::new(
-                    "site-other-engine",
-                    format!("Open Page in {}", ardia_state::engines::engine_name(other)),
-                )
-                .icon(ardia_state::engines::engine_symbol(other))
-                .on_click(close_then(
-                    c,
-                    vec![Msg::Site(SiteMsg::TogglePageEngine(tab.id.clone()))],
-                ))
-                .render(c),
-            );
-        }
-        if origin.is_some()
-            && page_engine == ardia_state::model::PageEngine::Chromium
-            && !tab.profile_id.is_incognito()
-        {
-            body.push(
-                PanelRow::new("site-install-app", "Install Page as App…")
-                    .icon("square.and.arrow.down.on.square")
-                    .on_click(close_then(
-                        c,
-                        vec![Msg::Command(SharedString::from(format!(
-                            "installPageAsApp:{}",
-                            tab.id
-                        )))],
-                    ))
-                    .render(c),
-            );
-        }
-        if origin.is_some() {
-            body.push(panel_separator(c));
-            body.extend(reader_rows(c, tab).into_iter().skip(1));
-            body.extend(translate_rows(c, tab, &data.translate));
-            for permission in
-                model::site_permissions_for(webkit_page).filter(|p| !featured.contains(&p.kind))
-            {
-                body.push(
-                    PanelRow::new(format!("site-other:{}", permission.kind), permission.title)
-                        .icon(permission.icon)
-                        .accessory(popover_value(
-                            c,
-                            format!("site-other-value:{}", permission.kind).into(),
-                            value_of(permission.kind),
-                            permission_menu(c, tab, permission.kind),
-                        ))
-                        .render(c),
-                );
-            }
-            if let Some(origin) = origin
-                .as_ref()
-                .filter(|_| page_engine == ardia_state::model::PageEngine::Chromium)
-            {
-                body.push(
-                    PanelRow::new("site-settings", "Site Settings…")
-                        .icon("slider.horizontal.3")
-                        .on_click(close_then(
-                            c,
-                            vec![
-                                Msg::Count("site_settings_opens_from_site_controls"),
-                                Msg::SettingsTo(SettingsDestination::site(
-                                    tab.profile_id.clone(),
-                                    origin.clone(),
-                                )),
-                            ],
-                        ))
-                        .render(c),
-                );
-            }
-            body.push(panel_separator(c));
-            body.push(
-                PanelRow::new("site-clear", "Clear Cookies and Site Data…")
-                    .icon("trash")
-                    .detail(data.cleared.clone())
-                    .on_click(emit_click(c, vec![answer(&tab.id, SiteAnswer::ClearData)]))
-                    .render(c),
-            );
-        }
-        if origin.is_some() {
-            body.extend(unread_rows(c, tab));
-        }
-    }
     let look = connection_look(
         data.security
             .as_ref()
@@ -943,8 +680,14 @@ pub fn site_controls_panel(
             ))
             .child(more_button(
                 c,
-                expanded == Expanded::More,
-                emit_click(c, vec![Msg::Site(SiteMsg::Expand(Expanded::More))]),
+                site_menu_click(
+                    c,
+                    SiteMenu::More {
+                        tab: tab.id.clone(),
+                        featured: featured.clone(),
+                        cast: origin.is_some() && video,
+                    },
+                ),
             ))
             .into_any_element(),
     );
@@ -956,11 +699,20 @@ pub fn site_controls_panel(
         .pt(px(panel::INSET))
         .text_color(p.text)
         .children(body);
+    let pointer = place.arrow.map(|at| {
+        div()
+            .absolute()
+            .left(px(at - ARROW_WIDTH / 2.0))
+            .top(px(-ARROW_HEIGHT))
+            .child(arrow_pointer(p, c.look.glass))
+            .into_any_element()
+    });
     div()
         .absolute()
         .left(px(place.left))
         .top(px(place.top))
         .child(panel)
+        .children(pointer)
         .into_any_element()
 }
 
@@ -978,22 +730,6 @@ fn permission_value_title(
         model::permission_value(kind, data.settings.as_ref(), sound, everywhere)
             .unwrap_or(model::SettingValue::Ask),
     )
-}
-
-fn language_menu(c: &Chrome, tab: &TabId) -> Click {
-    let emit = c.emit.clone();
-    let tab = tab.clone();
-    Rc::new(move |event, window, cx| {
-        emit.send(Msg::CloseOverlays, window, cx);
-        emit.send(
-            Msg::Menu(Some((
-                MenuTarget::Site(SiteMenu::Languages(tab.clone())),
-                event.position(),
-            ))),
-            window,
-            cx,
-        )
-    })
 }
 
 fn engine_menu(c: &Chrome, tab: &TabId) -> Click {
@@ -1064,7 +800,7 @@ pub fn zoom_panel(c: &Chrome, ui: &SiteUi, tab: &Tab, place: PanelPlace) -> AnyE
                 .text_color(p.text)
                 .child(format!("Zoom: {}", model::zoom_percent(tab.zoom))),
         )
-        .child(zoom_stepper(c, tab, false))
+        .child(zoom_stepper(c, tab))
         .child(
             PillButton::new("site-zoom-panel-reset", "Reset", p).on_click(c.emit.click(
                 Msg::Zoom {
@@ -1199,5 +935,6 @@ pub fn site_button_place(place: &PromptPlace, width: f32) -> PanelPlace {
             + page_surface_left(place.anchor, PageSurface::SiteButton, place.page.w, width),
         top: place.page.y + panel::POPOVER_MARGIN,
         from_right: place.anchor.url_left.is_some() || place.anchor.sidebar_right,
+        arrow: None,
     }
 }

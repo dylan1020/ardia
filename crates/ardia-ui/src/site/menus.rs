@@ -1,9 +1,15 @@
-use ardia_state::TabId;
+use ardia_state::settings::SettingsPatch;
 use ardia_state::tabs::Tab;
+use ardia_state::{Action, TabId};
+use serde_json::Value;
 
+use crate::keybindings::hint;
 use crate::msg::Msg;
+use crate::pages::reader;
 use crate::popovers::context_menu::{MenuEntry, MenuItem};
+use crate::popovers::tab_menu_extras::unread_entries;
 use crate::primitives::icons::Icon;
+use crate::settings::SettingsDestination;
 use crate::settings::rows::Pane;
 use crate::site::SiteMsg;
 use crate::site::model::{self, ReloadBlocker, SiteAnswer, SiteSound};
@@ -11,12 +17,20 @@ use crate::window::chrome::Chrome;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum SiteMenu {
-    Permission { tab: TabId, kind: &'static str },
+    Permission {
+        tab: TabId,
+        kind: &'static str,
+    },
     AddExtension,
     Languages(TabId),
     Translate(TabId),
     Engine(TabId),
     AutoPip(TabId),
+    More {
+        tab: TabId,
+        featured: Vec<&'static str>,
+        cast: bool,
+    },
 }
 
 pub fn permission_menu(c: &Chrome, tab: &Tab, kind: &'static str) -> Vec<MenuEntry> {
@@ -172,7 +186,217 @@ pub fn site_menu(c: &Chrome, menu: &SiteMenu) -> Option<Vec<MenuEntry>> {
             let tab = c.state.tab(tab.as_str())?;
             Some(auto_pip_menu(c, tab))
         }
+        SiteMenu::More {
+            tab,
+            featured,
+            cast,
+        } => {
+            let tab = c.state.tab(tab.as_str())?;
+            Some(more_menu(c, tab, featured, *cast))
+        }
     }
+}
+
+fn zoom_entries(c: &Chrome, tab: &Tab) -> Vec<MenuEntry> {
+    let default = c.state.settings.page_zoom_percent();
+    let reset_title = if default == 100 {
+        "Actual Size".to_owned()
+    } else {
+        format!("Reset Zoom to {default}%")
+    };
+    let zoom = |key: &'static str, title: String, symbol: &'static str, step: i32| {
+        MenuItem::new(key, title).symbol(symbol).msg(Msg::Zoom {
+            tab: tab.id.clone(),
+            step,
+        })
+    };
+    vec![
+        zoom("zoom-in", "Zoom In".into(), "plus.magnifyingglass", 1)
+            .shortcut(hint(c.state, "zoomIn"))
+            .entry(),
+        zoom("zoom-out", "Zoom Out".into(), "minus.magnifyingglass", -1)
+            .shortcut(hint(c.state, "zoomOut"))
+            .entry(),
+        zoom("zoom-reset", reset_title, "1.magnifyingglass", 0)
+            .shortcut(hint(c.state, "zoomReset"))
+            .entry(),
+    ]
+}
+
+fn reader_entries(c: &Chrome, tab: &Tab) -> Vec<MenuEntry> {
+    let status = c.host.reader_status(&tab.id);
+    if !status.row_shown() || !reader::has_origin(&tab.url) {
+        return Vec::new();
+    }
+    let mut entries = vec![
+        MenuItem::new("site-reader", status.toggle_title())
+            .symbol("doc.plaintext")
+            .msg(Msg::CloseOverlays)
+            .msg(Msg::command("toggleReader"))
+            .entry(),
+    ];
+    if status.active {
+        let settings = &c.state.settings;
+        let patch = |key: &str, value: Value| {
+            Msg::Store(Action::UpdateSettings {
+                patch: SettingsPatch::new().set(key, value),
+                from_sync: false,
+            })
+        };
+        let size = |key: &'static str, title: &'static str, symbol: &'static str, delta: i32| {
+            let next = reader::stepped_reader_size(settings.reader_text_size, delta);
+            let item = MenuItem::new(key, title)
+                .symbol(symbol)
+                .enabled(next.is_some());
+            match next {
+                Some(next) => item
+                    .msg(Msg::Count("reader_look_changes"))
+                    .msg(patch(
+                        "readerTextSize",
+                        serde_json::to_value(next).unwrap_or_default(),
+                    ))
+                    .entry(),
+                None => item.entry(),
+            }
+        };
+        entries.push(size(
+            "site-reader-larger",
+            "Larger Reader Text",
+            "textformat.size.larger",
+            1,
+        ));
+        entries.push(size(
+            "site-reader-smaller",
+            "Smaller Reader Text",
+            "textformat.size.smaller",
+            -1,
+        ));
+        entries.push(
+            MenuItem::new(
+                "site-reader-font",
+                reader::font_switch_title(settings.reader_font),
+            )
+            .symbol("textformat")
+            .msg(Msg::Count("reader_look_changes"))
+            .msg(patch(
+                "readerFont",
+                serde_json::to_value(reader::other_reader_font(settings.reader_font))
+                    .unwrap_or_default(),
+            ))
+            .entry(),
+        );
+    }
+    entries
+}
+
+pub fn more_menu(c: &Chrome, tab: &Tab, featured: &[&'static str], cast: bool) -> Vec<MenuEntry> {
+    let settings = &c.state.settings;
+    let data = c.host.site_panel(&tab.id);
+    let origin = model::site_origin(&tab.url);
+    let engine_choice = c.host.offers_engine_choice();
+    let page_engine = ardia_state::engines::tab_engine(c.state, tab.id.as_str());
+    let webkit_page = engine_choice && page_engine == ardia_state::model::PageEngine::Webkit;
+    let mut page = Vec::new();
+    if cast {
+        page.push(
+            MenuItem::new("site-cast-row", "Cast…")
+                .symbol("tv.and.mediabox")
+                .msg(Msg::CloseOverlays)
+                .msg(Msg::Cast(crate::host::CastCommand::Show(tab.id.clone())))
+                .entry(),
+        );
+    }
+    if engine_choice
+        && origin.is_some()
+        && ardia_state::engines::switchable_engine(settings, &tab.url)
+    {
+        let other = ardia_state::engines::other_engine(page_engine);
+        page.push(
+            MenuItem::new(
+                "site-other-engine",
+                format!("Open Page in {}", ardia_state::engines::engine_name(other)),
+            )
+            .symbol(ardia_state::engines::engine_symbol(other))
+            .msg(Msg::CloseOverlays)
+            .msg(Msg::Site(SiteMsg::TogglePageEngine(tab.id.clone())))
+            .entry(),
+        );
+    }
+    let Some(origin) = origin else {
+        return crate::popovers::context_menu::sections(vec![zoom_entries(c, tab), page]);
+    };
+    if page_engine == ardia_state::model::PageEngine::Chromium && !tab.profile_id.is_incognito() {
+        page.push(
+            MenuItem::new("site-install-app", "Install Page as App…")
+                .symbol("square.and.arrow.down.on.square")
+                .msg(Msg::CloseOverlays)
+                .msg(Msg::Command(format!("installPageAsApp:{}", tab.id).into()))
+                .entry(),
+        );
+    }
+    let mut content = reader_entries(c, tab);
+    if data.translate.available
+        && (data.translate.source.is_some() || data.translate.translated || data.translate.never)
+    {
+        content.push(
+            MenuEntry::submenu("site-translate", "Translate", None, translate_menu(c, tab))
+                .symbol("translate"),
+        );
+    }
+    let others: Vec<MenuEntry> = model::site_permissions_for(webkit_page)
+        .filter(|permission| !featured.contains(&permission.kind))
+        .map(|permission| {
+            MenuEntry::submenu(
+                format!("site-other:{}", permission.kind),
+                permission.title,
+                None,
+                permission_menu(c, tab, permission.kind),
+            )
+            .symbol(permission.icon)
+        })
+        .collect();
+    let mut settings_group = Vec::new();
+    if !others.is_empty() {
+        settings_group.push(
+            MenuEntry::submenu("site-permissions", "Permissions", None, others)
+                .symbol("hand.raised"),
+        );
+    }
+    if page_engine == ardia_state::model::PageEngine::Chromium {
+        settings_group.push(
+            MenuItem::new("site-settings", "Site Settings…")
+                .symbol("slider.horizontal.3")
+                .msg(Msg::CloseOverlays)
+                .msg(Msg::Count("site_settings_opens_from_site_controls"))
+                .msg(Msg::SettingsTo(SettingsDestination::site(
+                    tab.profile_id.clone(),
+                    origin,
+                )))
+                .entry(),
+        );
+    }
+    let mut clear: Vec<MenuEntry> = data
+        .cleared
+        .map(|note| MenuEntry::Header(note.into()))
+        .into_iter()
+        .collect();
+    clear.push(
+        MenuItem::new("site-clear", "Clear Cookies and Site Data…")
+            .symbol("trash")
+            .msg(Msg::Site(SiteMsg::Answer(
+                tab.id.clone(),
+                SiteAnswer::ClearData,
+            )))
+            .entry(),
+    );
+    clear.extend(unread_entries(c.state, tab, true));
+    crate::popovers::context_menu::sections(vec![
+        zoom_entries(c, tab),
+        page,
+        content,
+        settings_group,
+        clear,
+    ])
 }
 
 fn language_items(tab: &TabId, languages: Vec<model::TranslateLanguage>) -> Vec<MenuEntry> {

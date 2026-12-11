@@ -37,6 +37,7 @@ pub struct ChromeUi {
     pub snapshot_epoch: (u64, u64),
     pub a11y_active: bool,
     pub middle_tab: Option<TabId>,
+    pub site_button: std::rc::Rc<std::cell::Cell<Option<gpui::Bounds<Pixels>>>>,
 }
 
 pub struct Chrome<'a> {

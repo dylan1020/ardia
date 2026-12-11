@@ -97,8 +97,8 @@ fn site_controls_offer_the_engine_choice(cx: &mut TestAppContext) {
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-other-engine").is_some());
-    browser.click(cx, "site-other-engine");
+    assert!(browser.menu_has(cx, "site-other-engine"));
+    browser.pick(cx, "site-other-engine");
     assert!(browser.host.calls().contains(&HostCall::PageEngine(
         crate::host::PageEngineCommand::Toggle(tab.clone())
     )));
@@ -116,8 +116,8 @@ fn streaming_sites_say_recommended_and_webkit_hides_site_settings(cx: &mut TestA
     assert_eq!(titles[0], ("Recommended (WebKit)".to_owned(), true));
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-settings").is_none());
-    assert!(browser.bounds(cx, "site-other-engine").is_some());
+    assert!(!browser.menu_has(cx, "site-settings"));
+    assert!(browser.menu_has(cx, "site-other-engine"));
 }
 
 #[gpui::test]
@@ -127,6 +127,6 @@ fn no_engine_rows_without_webkit(cx: &mut TestAppContext) {
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     assert!(browser.bounds(cx, "site-engine").is_none());
     browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-other-engine").is_none());
-    assert!(browser.bounds(cx, "site-settings").is_some());
+    assert!(!browser.menu_has(cx, "site-other-engine"));
+    assert!(browser.menu_has(cx, "site-settings"));
 }

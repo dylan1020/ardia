@@ -24,7 +24,6 @@ pub enum Expanded {
     #[default]
     None,
     Connection,
-    More,
 }
 
 #[derive(Clone, Debug, PartialEq)]

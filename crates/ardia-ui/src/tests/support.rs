@@ -268,6 +268,70 @@ impl Browser {
         }
     }
 
+    pub fn menu_entries(
+        &self,
+        cx: &mut TestAppContext,
+    ) -> Vec<crate::popovers::context_menu::MenuEntry> {
+        self.view(cx, |view| {
+            let Some((target, _)) = view.ui.menu.clone() else {
+                return Vec::new();
+            };
+            let state = self.state();
+            let window = state.window(self.window.as_str()).expect("window");
+            let layout = view.layout.as_ref().expect("layout");
+            let sections = crate::sidebar::model::Sections::default();
+            let c = crate::window::chrome::Chrome {
+                state: &state,
+                window,
+                active: None,
+                look: &view.look,
+                p: &view.look.p,
+                layout,
+                emit: &view.emit,
+                host: &view.host,
+                ui: &view.ui,
+                rename_input: &view.rename_input,
+                sections: &sections,
+                toast_focus: None,
+            };
+            crate::popovers::context_menu::menu_entries(&c, &target).unwrap_or_default()
+        })
+    }
+
+    pub fn menu_has(&self, cx: &mut TestAppContext, key: &str) -> bool {
+        fn has(entries: &[crate::popovers::context_menu::MenuEntry], key: &str) -> bool {
+            use crate::popovers::context_menu::MenuEntry;
+            entries.iter().any(|entry| match entry {
+                MenuEntry::Item(item) => item.key.as_ref() == key,
+                MenuEntry::Submenu(sub) => sub.key.as_ref() == key || has(&sub.children, key),
+                _ => false,
+            })
+        }
+        has(&self.menu_entries(cx), key)
+    }
+
+    pub fn pick(&self, cx: &mut TestAppContext, key: &str) {
+        fn find(
+            entries: &[crate::popovers::context_menu::MenuEntry],
+            key: &str,
+        ) -> Option<crate::popovers::context_menu::MenuItem> {
+            use crate::popovers::context_menu::MenuEntry;
+            entries.iter().find_map(|entry| match entry {
+                MenuEntry::Item(item) if item.key.as_ref() == key => Some(item.clone()),
+                MenuEntry::Submenu(sub) => find(&sub.children, key),
+                _ => None,
+            })
+        }
+        let item = find(&self.menu_entries(cx), key)
+            .unwrap_or_else(|| panic!("{key} is in the open menu"));
+        for msg in std::iter::once(crate::msg::Msg::Menu(None)).chain(item.msgs) {
+            self.handle
+                .update(cx, |view, window, cx| view.handle(msg, window, cx))
+                .expect("open");
+            cx.run_until_parked();
+        }
+    }
+
     pub fn click(&self, cx: &mut TestAppContext, selector: &'static str) {
         self.click_with(cx, selector, gpui::Modifiers::none());
     }

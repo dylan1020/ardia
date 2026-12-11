@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::site::controls::{
-    hidden_elements_panel, site_button_place, site_controls_panel, zoom_panel,
+    anchored_place, hidden_elements_panel, site_button_place, site_controls_panel, zoom_panel,
 };
 use crate::site::model::SitePage;
 use crate::site::parts::{HIDDEN_ELEMENTS_WIDTH, SITE_PANEL_WIDTH, ZOOM_WIDTH};
@@ -164,7 +164,9 @@ pub fn popover_layer(
                 c.host.refresh_site_panel(tab.id.clone());
             }
             let data = c.host.site_panel(&tab.id);
-            site_controls_panel(c, ui, tab, &data, at(SITE_PANEL_WIDTH))
+            let placed =
+                anchored_place(c, SITE_PANEL_WIDTH).unwrap_or_else(|| at(SITE_PANEL_WIDTH));
+            site_controls_panel(c, ui, tab, &data, placed)
         }
         Popover::Zoom => {
             let tab = ui

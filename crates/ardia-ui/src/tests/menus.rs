@@ -495,9 +495,7 @@ fn site_controls_open_more_from_the_footer(cx: &mut TestAppContext) {
     assert!(browser.bounds(cx, "site-blocker").is_some());
     assert!(browser.bounds(cx, "site-settings").is_none());
     browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-settings").is_some());
-    browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-settings").is_none());
+    assert!(browser.menu_has(cx, "site-settings"));
 }
 
 #[gpui::test]

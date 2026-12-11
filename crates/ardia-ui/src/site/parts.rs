@@ -32,8 +32,8 @@ pub const ACTION_HEIGHT: f32 = 40.0;
 pub const EXTENSION_HEIGHT: f32 = 36.0;
 pub const SECTION_TOP: f32 = space::XL;
 pub const SECTION_GAP: f32 = space::M;
-pub const SETTING_HEIGHT: f32 = 42.0;
-pub const SETTING_BADGE: f32 = 26.0;
+pub const SETTING_HEIGHT: f32 = 48.0;
+pub const SETTING_BADGE: f32 = 32.0;
 pub const FOOTER_CONTROL: f32 = 26.0;
 pub const PERMISSION_WIDTH: f32 = popover_width::S;
 pub const EXTERNAL_APP_WIDTH: f32 = popover_width::M;
@@ -53,6 +53,8 @@ pub struct SiteTokens {
     pub tile_hover: Hsla,
     pub tile_pressed: Hsla,
     pub tile_stroke: Hsla,
+    pub tile_raised: Hsla,
+    pub tile_raised_stroke: Hsla,
     pub icon_tile: Hsla,
     pub well: Hsla,
     pub certificate_well: Hsla,
@@ -67,6 +69,8 @@ pub fn site_tokens(dark: bool) -> SiteTokens {
             tile_hover: shade(0.11),
             tile_pressed: shade(0.16),
             tile_stroke: shade(0.08),
+            tile_raised: shade(0.12),
+            tile_raised_stroke: shade(0.14),
             icon_tile: shade(0.1),
             well: shade(0.06),
             certificate_well: shade(0.05),
@@ -77,6 +81,8 @@ pub fn site_tokens(dark: bool) -> SiteTokens {
             tile_hover: shade(0.0825),
             tile_pressed: shade(0.12),
             tile_stroke: shade(0.06),
+            tile_raised: gpui::hsla(0.0, 0.0, 1.0, 0.8),
+            tile_raised_stroke: shade(0.1),
             icon_tile: shade(0.06),
             well: shade(0.04),
             certificate_well: shade(0.04),
@@ -613,10 +619,10 @@ pub fn section_label(
     let p = c.p;
     let label = div()
         .truncate()
-        .text_size(px(type_size::caption()))
-        .line_height(px(line_height::caption()))
+        .text_size(px(type_size::body()))
+        .line_height(px(line_height::body()))
         .font_weight(FontWeight::SEMIBOLD)
-        .text_color(p.text_secondary)
+        .text_color(p.text)
         .child(title);
     div()
         .px(px(panel::INSET))
@@ -712,6 +718,7 @@ pub struct TileSpec {
     pub open: bool,
     pub quiet: bool,
     pub stroke: bool,
+    pub raised: bool,
 }
 
 impl TileSpec {
@@ -722,6 +729,7 @@ impl TileSpec {
             open: false,
             quiet: false,
             stroke: false,
+            raised: false,
         }
     }
 }
@@ -738,6 +746,7 @@ pub fn tile(
         open,
         quiet,
         stroke,
+        raised,
     } = spec;
     let p = *c.p;
     let t = site_tokens(p.dark);
@@ -771,6 +780,12 @@ pub fn tile(
             this.when_some(tile_fill(t, open, quiet), |this, fill| this.bg(fill))
                 .when(stroke, |this| {
                     this.border(px(0.5)).border_color(t.tile_stroke)
+                })
+                .when(raised, |this| {
+                    this.bg(t.tile_raised)
+                        .border(px(0.5))
+                        .border_color(t.tile_raised_stroke)
+                        .shadow_sm()
                 })
         })
         .when_some(on_click, |this, click| {
@@ -813,6 +828,7 @@ pub fn action_tile(
                 id,
                 TileSpec {
                     stroke: true,
+                    raised: true,
                     ..TileSpec::tile(ACTION_HEIGHT)
                 },
                 Some(on_click),
@@ -1003,7 +1019,7 @@ pub fn setting_row(
                         .truncate()
                         .text_size(px(type_size::body()))
                         .line_height(px(line_height::body()))
-                        .font_weight(FontWeight::MEDIUM)
+                        .font_weight(FontWeight::SEMIBOLD)
                         .text_color(p.text)
                         .child(title),
                 )
@@ -1080,19 +1096,14 @@ pub fn chip_button(c: &Chrome, chip: Chip, on_click: Option<Click>) -> AnyElemen
     .into_any_element()
 }
 
-pub fn more_button(c: &Chrome, open: bool, on_click: Click) -> AnyElement {
+pub fn more_button(c: &Chrome, on_click: Click) -> AnyElement {
     let p = *c.p;
-    let label = if open {
-        "Fewer Site Controls"
-    } else {
-        "More Site Controls"
-    };
+    let label = "More Site Controls";
     tile(
         c,
         "site-more",
         TileSpec {
             shape: TileShape::Capsule,
-            open,
             ..TileSpec::tile(FOOTER_CONTROL)
         },
         Some(on_click),
@@ -1125,4 +1136,18 @@ pub fn emit_click(c: &Chrome, msgs: Vec<crate::msg::Msg>) -> Click {
             emit.send(msg, window, cx);
         }
     })
+}
+
+pub fn track_site_button(c: &Chrome, button: AnyElement) -> AnyElement {
+    let slot = c.ui.site_button.clone();
+    div()
+        .relative()
+        .flex_none()
+        .child(button)
+        .child(
+            gpui::canvas(move |bounds, _, _| slot.set(Some(bounds)), |_, _, _, _| {})
+                .absolute()
+                .size_full(),
+        )
+        .into_any_element()
 }

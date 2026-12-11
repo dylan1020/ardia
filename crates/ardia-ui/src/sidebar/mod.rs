@@ -761,21 +761,24 @@ fn field_page(c: &Chrome, show_incognito: bool) -> Vec<AnyElement> {
         out.push(
             div()
                 .ml(px(FIELD_CONTROL_INSET))
-                .child(field_control(
+                .child(crate::site::parts::track_site_button(
                     c,
-                    "field-site",
-                    if insecure {
-                        Icon::LockWarning
-                    } else {
-                        Icon::Sliders
-                    },
-                    site_open,
-                    SharedString::new_static(if insecure {
-                        "Connection is not secure"
-                    } else {
-                        "Site Controls"
-                    }),
-                    site.clone(),
+                    field_control(
+                        c,
+                        "field-site",
+                        if insecure {
+                            Icon::LockWarning
+                        } else {
+                            Icon::Sliders
+                        },
+                        site_open,
+                        SharedString::new_static(if insecure {
+                            "Connection is not secure"
+                        } else {
+                            "Site Controls"
+                        }),
+                        site.clone(),
+                    ),
                 ))
                 .into_any_element(),
         );
@@ -861,13 +864,16 @@ fn field_page(c: &Chrome, show_incognito: bool) -> Vec<AnyElement> {
         });
     }
     if shown.site_controls {
-        trailing.push(field_control(
+        trailing.push(crate::site::parts::track_site_button(
             c,
-            "field-site-trailing",
-            Icon::Sliders,
-            site_open,
-            SharedString::new_static("Site Controls"),
-            site,
+            field_control(
+                c,
+                "field-site-trailing",
+                Icon::Sliders,
+                site_open,
+                SharedString::new_static("Site Controls"),
+                site,
+            ),
         ));
     }
     if let Some(row) = field_accessories(c, actions_hovered, Some(shown), None) {

@@ -2480,6 +2480,58 @@ mod mac {
         }
     }
 
+    fn shoot_site_controls_under_their_button() {
+        use ardia_ui::site::SitePanel;
+        use ardia_ui::site::model::SiteBlocker;
+        for look in ["light", "dark"] {
+            let mut tab = None;
+            let mut shot = Shot::open(|host, window| {
+                host.dispatch(Action::UpdateSettings {
+                    patch: SettingsPatch::new()
+                        .set("appearance", look)
+                        .set("addressBarButtons", "always"),
+                    from_sync: false,
+                });
+                tab = host
+                    .store()
+                    .dispatch(Action::NewTab {
+                        window: window.clone(),
+                        tab: NewTab {
+                            url: Some("https://news.example/story".into()),
+                            ..NewTab::default()
+                        },
+                    })
+                    .expect("a new tab")
+                    .tab;
+            });
+            let tab = tab.expect("the news tab");
+            shot.host.set_site_panel(
+                tab,
+                SitePanel {
+                    blocker: Some(SiteBlocker {
+                        enabled: true,
+                        allowed: false,
+                    }),
+                    ..SitePanel::default()
+                },
+            );
+            shot.act(Action::SetPopover {
+                window: shot.window.clone(),
+                popover: Some(ardia_state::windows::Popover::SiteControls),
+            });
+            save_around(
+                &mut shot,
+                &format!("site-controls-anchored-{look}"),
+                &[
+                    "site-controls",
+                    "url-site-controls",
+                    "field-site",
+                    "field-site-trailing",
+                ],
+            );
+        }
+    }
+
     fn shoot_adaptive_dark_mode_in_appearance_settings() {
         for dark in [false, true] {
             let mut shot = settings_shot("en", ardia_ui::settings::rows::Pane::Appearance);
@@ -3187,6 +3239,10 @@ mod mac {
             (
                 "adaptive-dark-site-controls",
                 shoot_adaptive_dark_mode_in_site_controls,
+            ),
+            (
+                "site-controls-anchored",
+                shoot_site_controls_under_their_button,
             ),
             (
                 "adaptive-dark-settings",

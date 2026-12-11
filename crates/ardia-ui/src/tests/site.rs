@@ -270,11 +270,12 @@ fn site_controls_show_live_settings_and_expand(cx: &mut TestAppContext) {
     browser.click(cx, "site-blocker");
     assert!(answers(&browser).contains(&SiteAnswer::SetBlocking(false)));
     browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-other:location").is_some());
-    assert!(browser.bounds(cx, "site-settings").is_some());
+    assert!(browser.menu_has(cx, "site-other:location"));
+    assert!(!browser.menu_has(cx, "site-other:camera"));
+    assert!(browser.menu_has(cx, "site-settings"));
+    send(&browser, cx, Msg::Menu(None));
     browser.click(cx, "site-connection");
     assert!(browser.bounds(cx, "site-connection-row").is_some());
-    assert!(browser.bounds(cx, "site-settings").is_none());
 }
 
 #[gpui::test]
@@ -509,7 +510,7 @@ fn scrolling_over_the_selection_search_bar_dismisses_it(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
-fn translate_rows_answer_and_open_the_language_menu(cx: &mut TestAppContext) {
+fn translate_items_answer_from_the_more_menu(cx: &mut TestAppContext) {
     let (browser, tab) = web_browser(cx);
     browser.host.set_site_panel(
         tab,
@@ -528,19 +529,8 @@ fn translate_rows_answer_and_open_the_language_menu(cx: &mut TestAppContext) {
     );
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     browser.click(cx, "site-more");
-    assert!(browser.bounds(cx, "site-never-translate").is_some());
-    browser.click(cx, "site-translate-other");
-    let menu = browser.view(cx, |view| view.ui.menu.clone());
-    assert!(matches!(
-        menu,
-        Some((
-            crate::msg::MenuTarget::Site(crate::site::menus::SiteMenu::Languages(_)),
-            _
-        ))
-    ));
-    send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
-    browser.click(cx, "site-more");
-    browser.click(cx, "site-translate");
+    assert!(browser.menu_has(cx, "never"));
+    browser.pick(cx, "translate");
     assert!(answers(&browser).contains(&SiteAnswer::Translate));
 }
 
@@ -598,7 +588,7 @@ fn a_zoom_reset_at_100_percent_still_reaches_the_page(cx: &mut TestAppContext) {
     );
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     browser.click(cx, "site-more");
-    browser.click(cx, "site-zoom-reset");
+    browser.pick(cx, "zoom-reset");
     assert_eq!(
         resets(&browser),
         2,
@@ -646,7 +636,7 @@ fn command_zero_returns_to_the_default_page_zoom_and_only_other_zooms_show(
     assert_eq!(zoom(&browser), 1.1);
     send(&browser, cx, Msg::TogglePopover(Popover::SiteControls));
     browser.click(cx, "site-more");
-    browser.click(cx, "site-zoom-reset");
+    browser.pick(cx, "zoom-reset");
     assert_eq!(
         zoom(&browser),
         1.25,
