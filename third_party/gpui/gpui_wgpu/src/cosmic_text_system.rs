@@ -738,10 +738,14 @@ impl CosmicTextSystemState {
     ) -> LineLayout {
         let mut attrs_list = AttrsList::new(&Attrs::new());
         let mut offs = 0;
-        let color_emoji = if text.is_ascii() {
-            None
-        } else {
+        let color_emoji = if !text.is_ascii()
+            && text
+                .graphemes(true)
+                .any(crate::fast::emoji_fonts::wants_color)
+        {
             self.color_emoji_font()
+        } else {
+            None
         };
         for run in font_runs {
             let run_end = offs + run.len;
@@ -763,7 +767,16 @@ impl CosmicTextSystemState {
             let color_emoji_slot = color_emoji.map(|_| properties.fallback_chain.len());
             let fallback_attrs: SmallVec<[Attrs<'_>; 4]> = fallback_chain
                 .iter()
-                .map(|(font_id, family_name)| properties.attributes(*font_id, family_name))
+                .enumerate()
+                .map(|(slot, (font_id, family_name))| {
+                    if Some(slot) == color_emoji_slot {
+                        Attrs::new()
+                            .metadata(font_id.0)
+                            .family(Family::Name(family_name))
+                    } else {
+                        properties.attributes(*font_id, family_name)
+                    }
+                })
                 .collect();
 
             let spans = if fallback_chain.is_empty() {
@@ -1131,6 +1144,7 @@ fn compute_run_spans(
         return spans;
     }
     let run_text = &text[run_offset..run_end];
+    let user_chain = &fallback_chain[..color_emoji_slot.unwrap_or(fallback_chain.len())];
     let mut span_start = run_offset;
     let mut span_slot: Option<usize> = None;
     let mut span_font_id = primary;
@@ -1144,11 +1158,12 @@ fn compute_run_spans(
             {
                 Some(slot)
             }
+            _ if user_chain.is_empty() => None,
             _ => pick_covering_slot(
                 ch,
                 span_slot.filter(|slot| Some(*slot) != color_emoji_slot),
                 primary,
-                &fallback_chain[..color_emoji_slot.unwrap_or(fallback_chain.len())],
+                user_chain,
                 covers,
             ),
         };
@@ -1989,6 +2004,16 @@ mod tests {
     }
 
     #[test]
+    fn text_without_a_user_chain_skips_coverage_checks_beside_the_emoji_slot() {
+        let primary = fid(0);
+        let fb = chain(&[9]);
+        let covers = |id: FontId, ch: char| -> bool { panic!("checked {ch:?} in {id:?}") };
+        let text = "caf\u{E9} \u{5B57}\u{2192}";
+        let spans = compute_run_spans(text, 0, text.len(), primary, &fb, Some(0), &covers);
+        assert_eq!(spans.as_slice(), &[span(0, text.len(), None, primary)]);
+    }
+
+    #[test]
     fn emoji_graphemes_beat_the_user_chain_but_text_symbols_keep_it() {
         let primary = fid(0);
         let user = fid(1);
@@ -1999,7 +2024,10 @@ mod tests {
         let spans = compute_run_spans(text, 0, text.len(), primary, &fb, Some(1), &covers);
         assert_eq!(
             spans.as_slice(),
-            &[span(0, 4, Some(1), color), span(4, text.len(), Some(0), user)]
+            &[
+                span(0, 4, Some(1), color),
+                span(4, text.len(), Some(0), user)
+            ]
         );
     }
 
